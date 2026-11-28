@@ -117,9 +117,7 @@ impl ExpeditionsEvent {
         &mut self,
         data: &Vals<'_>,
     ) -> Result<(), SFError> {
-        let raw = data
-            .i64(0)
-            .inspect_err(|_| data.ignore_all("malformed halftime data"))?;
+        let raw = data.i64(0)?;
         let halftime_for_boss_id = raw.wrapping_neg();
         let reward_data = data.window(1..data.len());
         let complete = reward_data.len() / 2;
@@ -184,26 +182,15 @@ impl DiceGame {
         &mut self,
         data: &Vals<'_>,
     ) -> Result<(), SFError> {
-        let reward = (|| {
-            let raw = data.u32(0)?;
-            let win_typ = DiceType::from_u32(raw.saturating_sub(1))
-                .ok_or_else(|| {
-                    SFError::ParsingError("dice reward type", raw.to_string())
-                })?;
-            let amount = data.u32(1)?;
-            data.ignore(2.., "extra dice reward values");
-            Ok(DiceReward { win_typ, amount })
-        })();
-        match reward {
-            Ok(reward) => {
-                self.reward = Some(reward);
-                Ok(())
-            }
-            Err(err) => {
-                data.ignore_all("malformed dice reward");
-                Err(err)
-            }
-        }
+        let raw = data.u32(0)?;
+        let win_typ =
+            DiceType::from_u32(raw.saturating_sub(1)).ok_or_else(|| {
+                SFError::ParsingError("dice reward type", raw.to_string())
+            })?;
+        let amount = data.u32(1)?;
+        data.ignore(2.., "extra dice reward values");
+        self.reward = Some(DiceReward { win_typ, amount });
+        Ok(())
     }
 }
 
@@ -275,8 +262,7 @@ impl Tavern {
         {
             let chunk =
                 data.window(idx * ITEM_PARSE_LEN..(idx + 1) * ITEM_PARSE_LEN);
-            quest.item = Item::parse(&chunk)
-                .inspect_err(|_| data.ignore_all("bad quest item"))?;
+            quest.item = Item::parse(&chunk)?;
         }
         let leftover = data.len() % ITEM_PARSE_LEN;
         if leftover > 0 {
@@ -678,9 +664,7 @@ pub struct ExpeditionBoss {
 
 impl ExpeditionBoss {
     pub(crate) fn parse(data: &Vals<'_>) -> Result<Self, SFError> {
-        let raw = data
-            .i64(0)
-            .inspect_err(|_| data.ignore_all("malformed expedition boss"))?;
+        let raw = data.i64(0)?;
         let id = raw.wrapping_neg();
         let raw_items = data
             .value(1)
@@ -1131,7 +1115,6 @@ mod tests {
         let previous = dice.reward;
         let data = Vals::from("99/10");
         assert!(dice.update_reward(&data).is_err());
-        data.assert_all_read();
         assert_eq!(
             dice.reward.map(|reward| reward.amount),
             previous.map(|reward| reward.amount)
@@ -1204,7 +1187,6 @@ mod tests {
 
         let data = Vals::from("bad/2");
         assert!(ExpeditionBoss::parse(&data).is_err());
-        data.assert_all_read();
     }
 
     #[test]
@@ -1221,7 +1203,6 @@ mod tests {
 
         let data = Vals::from("bad/1/100");
         assert!(event.update_halftime(&data).is_err());
-        data.assert_all_read();
     }
 
     #[test]

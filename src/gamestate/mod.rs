@@ -1067,12 +1067,7 @@ impl GameState {
             "otherplayer" => {
                 let data = val.list();
                 data.ignore(0..166, "deprecated other-player values");
-                let joined =
-                    data.server_time(166, server_time).inspect_err(|_| {
-                        data.ignore_all(
-                            "malformed deprecated other-player record",
-                        );
-                    })?;
+                let joined = data.server_time(166, server_time)?;
                 data.ignore(
                     167..data.len(),
                     "extra deprecated other-player values",

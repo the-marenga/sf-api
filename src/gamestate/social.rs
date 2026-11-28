@@ -196,16 +196,6 @@ fn update_hall_of_fame_list<T>(
     }
 }
 
-fn hall_of_fame_parse_result<T>(
-    data: &Vals<'_>,
-    result: Result<T, SFError>,
-) -> Result<T, SFError> {
-    if result.is_err() {
-        data.ignore_all("malformed hall of fame record");
-    }
-    result
-}
-
 impl HallOfFames {
     pub(crate) fn update_players(&mut self, data: &Vals<'_>) {
         self.players.clear();
@@ -360,40 +350,34 @@ pub struct HallOfFamePlayer {
 
 impl HallOfFamePlayer {
     pub(crate) fn parse(data: &Vals<'_>) -> Result<Self, SFError> {
-        hall_of_fame_parse_result(
-            data,
-            (|| {
-                let rank = data.u32(0)?;
-                let name = data.str(1)?.to_owned();
-                let guild =
-                    Some(data.str(2)?.to_owned()).filter(|g| !g.is_empty());
-                let level = data.u32(3)?;
-                let honor = data.u32(4)?;
-                let raw_class = data.i64(5)?;
-                let mapped_class = raw_class.wrapping_sub(1);
-                let Some(class) = FromPrimitive::from_i64(mapped_class) else {
-                    warn!("Invalid hof class: {raw_class} - {data:?}");
-                    return Err(SFError::ParsingError(
-                        "hof player class",
-                        mapped_class.to_string(),
-                    ));
-                };
+        let rank = data.u32(0)?;
+        let name = data.str(1)?.to_owned();
+        let guild = Some(data.str(2)?.to_owned()).filter(|g| !g.is_empty());
+        let level = data.u32(3)?;
+        let honor = data.u32(4)?;
+        let raw_class = data.i64(5)?;
+        let mapped_class = raw_class.wrapping_sub(1);
+        let Some(class) = FromPrimitive::from_i64(mapped_class) else {
+            warn!("Invalid hof class: {raw_class} - {data:?}");
+            return Err(SFError::ParsingError(
+                "hof player class",
+                mapped_class.to_string(),
+            ));
+        };
 
-                let raw_flag = data.get_str(6).unwrap_or_default();
-                let flag = Flag::parse(raw_flag);
-                data.ignore(7..data.len(), "extra hall of fame player values");
+        let raw_flag = data.get_str(6).unwrap_or_default();
+        let flag = Flag::parse(raw_flag);
+        data.ignore(7..data.len(), "extra hall of fame player values");
 
-                Ok(Self {
-                    rank,
-                    name,
-                    guild,
-                    level,
-                    honor,
-                    class,
-                    flag,
-                })
-            })(),
-        )
+        Ok(Self {
+            rank,
+            name,
+            guild,
+            level,
+            honor,
+            class,
+            flag,
+        })
     }
 }
 
@@ -418,112 +402,83 @@ pub struct HallOfFameGuild {
 
 impl HallOfFameGuild {
     pub(crate) fn parse(data: &Vals<'_>) -> Result<Self, SFError> {
-        hall_of_fame_parse_result(
-            data,
-            (|| {
-                let rank = data.u32(0)?;
-                let name = data.str(1)?.to_owned();
-                let leader = data.str(2)?.to_owned();
-                let member_count = data.u32(3)?;
-                let honor = data.u32(4)?;
-                let attack_status = data.u8(5)?;
-                data.ignore(6..data.len(), "extra hall of fame guild values");
+        let rank = data.u32(0)?;
+        let name = data.str(1)?.to_owned();
+        let leader = data.str(2)?.to_owned();
+        let member_count = data.u32(3)?;
+        let honor = data.u32(4)?;
+        let attack_status = data.u8(5)?;
+        data.ignore(6..data.len(), "extra hall of fame guild values");
 
-                Ok(Self {
-                    rank,
-                    name,
-                    leader,
-                    member_count,
-                    honor,
-                    is_attacked: attack_status == 1,
-                })
-            })(),
-        )
+        Ok(Self {
+            rank,
+            name,
+            leader,
+            member_count,
+            honor,
+            is_attacked: attack_status == 1,
+        })
     }
 }
 
 impl HallOfFamePets {
     pub(crate) fn parse(data: &Vals<'_>) -> Result<Self, SFError> {
-        hall_of_fame_parse_result(
-            data,
-            (|| {
-                let rank = data.u32(0)?;
-                let name = data.str(1)?.to_owned();
-                let guild =
-                    Some(data.str(2)?.to_owned()).filter(|g| !g.is_empty());
-                let collected = data.u32(3)?;
-                let honor = data.u32(4)?;
-                let unknown = data.i64(5)?;
-                data.ignore(6..data.len(), "extra hall of fame pet values");
+        let rank = data.u32(0)?;
+        let name = data.str(1)?.to_owned();
+        let guild = Some(data.str(2)?.to_owned()).filter(|g| !g.is_empty());
+        let collected = data.u32(3)?;
+        let honor = data.u32(4)?;
+        let unknown = data.i64(5)?;
+        data.ignore(6..data.len(), "extra hall of fame pet values");
 
-                Ok(Self {
-                    name,
-                    rank,
-                    guild,
-                    collected,
-                    honor,
-                    unknown,
-                })
-            })(),
-        )
+        Ok(Self {
+            name,
+            rank,
+            guild,
+            collected,
+            honor,
+            unknown,
+        })
     }
 }
 
 impl HallOfFameFortress {
     pub(crate) fn parse(data: &Vals<'_>) -> Result<Self, SFError> {
-        hall_of_fame_parse_result(
-            data,
-            (|| {
-                let rank = data.u32(0)?;
-                let name = data.str(1)?.to_owned();
-                let guild =
-                    Some(data.str(2)?.to_owned()).filter(|g| !g.is_empty());
-                let upgrade = data.u32(3)?;
-                let honor = data.u32(4)?;
-                data.ignore(
-                    5..data.len(),
-                    "extra hall of fame fortress values",
-                );
+        let rank = data.u32(0)?;
+        let name = data.str(1)?.to_owned();
+        let guild = Some(data.str(2)?.to_owned()).filter(|g| !g.is_empty());
+        let upgrade = data.u32(3)?;
+        let honor = data.u32(4)?;
+        data.ignore(5..data.len(), "extra hall of fame fortress values");
 
-                Ok(Self {
-                    name,
-                    rank,
-                    guild,
-                    upgrade,
-                    honor,
-                })
-            })(),
-        )
+        Ok(Self {
+            name,
+            rank,
+            guild,
+            upgrade,
+            honor,
+        })
     }
 }
 
 impl HallOfFameUnderworld {
     pub(crate) fn parse(data: &Vals<'_>) -> Result<Self, SFError> {
-        hall_of_fame_parse_result(
-            data,
-            (|| {
-                let rank = data.u32(0)?;
-                let name = data.str(1)?.to_owned();
-                let guild =
-                    Some(data.str(2)?.to_owned()).filter(|g| !g.is_empty());
-                let upgrade = data.u32(3)?;
-                let honor = data.u32(4)?;
-                let unknown = data.i64(5)?;
-                data.ignore(
-                    6..data.len(),
-                    "extra hall of fame underworld values",
-                );
+        let rank = data.u32(0)?;
+        let name = data.str(1)?.to_owned();
+        let guild = Some(data.str(2)?.to_owned()).filter(|g| !g.is_empty());
+        let upgrade = data.u32(3)?;
+        let honor = data.u32(4)?;
+        let unknown = data.i64(5)?;
+        data.ignore(6..data.len(), "extra hall of fame underworld values");
 
-                Ok(Self {
-                    rank,
-                    name,
-                    guild,
-                    upgrade,
-                    honor,
-                    unknown,
-                })
-            })(),
-        )
+        Ok(Self {
+            rank,
+            name,
+            guild,
+            upgrade,
+            honor,
+            unknown,
+        })
     }
 }
 
@@ -716,32 +671,15 @@ impl OtherPlayer {
         &mut self,
         data: &Vals<'_>,
     ) -> Result<(), SFError> {
-        let parsed = (|| {
-            data.ignore(0, "unknown pet bonus value");
-            // The order of these makes no sense. It is neither pet,
-            // nor attribute order.
-            let constitution = data.u32(1)?;
-            let dexterity = data.u32(2)?;
-            let intelligence = data.u32(3)?;
-            let luck = data.u32(4)?;
-            let strength = data.u32(5)?;
-            data.ignore(6..data.len(), "extra pet bonus values");
-            Ok::<_, SFError>((
-                constitution,
-                dexterity,
-                intelligence,
-                luck,
-                strength,
-            ))
-        })();
-        let (constitution, dexterity, intelligence, luck, strength) =
-            match parsed {
-                Ok(values) => values,
-                Err(err) => {
-                    data.ignore_all("malformed pet bonus record");
-                    return Err(err);
-                }
-            };
+        data.ignore(0, "unknown pet bonus value");
+        // The order of these makes no sense. It is neither pet,
+        // nor attribute order.
+        let constitution = data.u32(1)?;
+        let dexterity = data.u32(2)?;
+        let intelligence = data.u32(3)?;
+        let luck = data.u32(4)?;
+        let strength = data.u32(5)?;
+        data.ignore(6..data.len(), "extra pet bonus values");
 
         let attributes = &mut self.attribute_pet_bonus;
         *attributes.get_mut(AttributeType::Constitution) = constitution;
@@ -756,31 +694,13 @@ impl OtherPlayer {
         &mut self,
         data: &Vals<'_>,
     ) -> Result<(), SFError> {
-        let parsed = (|| {
-            let upgrades = data.i64(0)?;
-            let fortifications = data.i64(1)?;
-            let archers = data.i64(2)?;
-            let mages = data.i64(3)?;
-            let wood = data.i64(4)?;
-            let stone = data.i64(5)?;
-            data.ignore(6..data.len(), "extra other-player fortress values");
-            Ok::<_, SFError>((
-                upgrades,
-                fortifications,
-                archers,
-                mages,
-                wood,
-                stone,
-            ))
-        })();
-        let (upgrades, fortifications, archers, mages, wood, stone) =
-            match parsed {
-                Ok(values) => values,
-                Err(err) => {
-                    data.ignore_all("malformed other-player fortress record");
-                    return Err(err);
-                }
-            };
+        let upgrades = data.i64(0)?;
+        let fortifications = data.i64(1)?;
+        let archers = data.i64(2)?;
+        let mages = data.i64(3)?;
+        let wood = data.i64(4)?;
+        let stone = data.i64(5)?;
+        data.ignore(6..data.len(), "extra other-player fortress values");
 
         let mut fortress = self.fortress.clone().unwrap_or_default();
         fortress.upgrade_count = u32::try_from(upgrades).unwrap_or_else(|_| {
@@ -836,165 +756,147 @@ impl OtherPlayer {
         server_time: ServerTime,
     ) -> Result<(), SFError> {
         let mut updated = self.clone();
-        let parsed = (|| -> Result<(), SFError> {
-            data.ignore(0, "unknown other-player save value");
-            let raw_player_id = data.i64(1)?;
-            updated.player_id =
-                u32::try_from(raw_player_id).unwrap_or_else(|_| {
-                    warn!(
-                        "Invalid value for player id in server response: \
-                         {raw_player_id}"
-                    );
-                    0
-                });
-            data.ignore(2, "unknown other-player save value");
-            let raw_level = data.i64(3)? & 0xffff;
-            updated.level = u16::try_from(raw_level).unwrap_or_else(|_| {
+        data.ignore(0, "unknown other-player save value");
+        let raw_player_id = data.i64(1)?;
+        updated.player_id = u32::try_from(raw_player_id).unwrap_or_else(|_| {
+            warn!(
+                "Invalid value for player id in server response: \
+                 {raw_player_id}"
+            );
+            0
+        });
+        data.ignore(2, "unknown other-player save value");
+        let raw_level = data.i64(3)? & 0xffff;
+        updated.level = u16::try_from(raw_level).unwrap_or_else(|_| {
+            warn!("Invalid value for level in server response: {raw_level}");
+            0
+        });
+        let raw_experience = data.i64(4)?;
+        updated.experience =
+            u64::try_from(raw_experience).unwrap_or_else(|_| {
                 warn!(
-                    "Invalid value for level in server response: {raw_level}"
+                    "Invalid value for experience in server response: \
+                     {raw_experience}"
                 );
                 0
             });
-            let raw_experience = data.i64(4)?;
-            updated.experience =
-                u64::try_from(raw_experience).unwrap_or_else(|_| {
-                    warn!(
-                        "Invalid value for experience in server response: \
-                         {raw_experience}"
-                    );
-                    0
-                });
-            let raw_next_level_xp = data.i64(5)?;
-            updated.next_level_xp = u64::try_from(raw_next_level_xp)
-                .unwrap_or_else(|_| {
-                    warn!(
-                        "Invalid value for xp to next lvl in server response: \
-                         {raw_next_level_xp}"
-                    );
-                    0
-                });
-            let raw_honor = data.i64(6)?;
-            updated.honor = u32::try_from(raw_honor).unwrap_or_else(|_| {
+        let raw_next_level_xp = data.i64(5)?;
+        updated.next_level_xp = u64::try_from(raw_next_level_xp)
+            .unwrap_or_else(|_| {
                 warn!(
-                    "Invalid value for honor in server response: {raw_honor}"
+                    "Invalid value for xp to next lvl in server response: \
+                     {raw_next_level_xp}"
                 );
                 0
             });
-            let raw_rank = data.i64(7)?;
-            updated.rank = u32::try_from(raw_rank).unwrap_or_else(|_| {
-                warn!("Invalid value for rank in server response: {raw_rank}");
-                0
-            });
-            updated.portrait = Portrait::parse_vals(&data.window(8..20));
+        let raw_honor = data.i64(6)?;
+        updated.honor = u32::try_from(raw_honor).unwrap_or_else(|_| {
+            warn!("Invalid value for honor in server response: {raw_honor}");
+            0
+        });
+        let raw_rank = data.i64(7)?;
+        updated.rank = u32::try_from(raw_rank).unwrap_or_else(|_| {
+            warn!("Invalid value for rank in server response: {raw_rank}");
+            0
+        });
+        updated.portrait = Portrait::parse_vals(&data.window(8..20));
 
-            let raw_race = data.i64(18)?;
-            updated.race =
-                FromPrimitive::from_i64(raw_race).ok_or_else(|| {
-                    SFError::ParsingError("char race", raw_race.to_string())
-                })?;
-            let raw_class = data.i64(20)?;
-            let mapped_class = raw_class.wrapping_sub(1);
-            updated.class =
-                FromPrimitive::from_i64(mapped_class).ok_or_else(|| {
-                    SFError::ParsingError(
-                        "character class",
-                        mapped_class.to_string(),
-                    )
-                })?;
+        let raw_race = data.i64(18)?;
+        updated.race = FromPrimitive::from_i64(raw_race).ok_or_else(|| {
+            SFError::ParsingError("char race", raw_race.to_string())
+        })?;
+        let raw_class = data.i64(20)?;
+        let mapped_class = raw_class.wrapping_sub(1);
+        updated.class =
+            FromPrimitive::from_i64(mapped_class).ok_or_else(|| {
+                SFError::ParsingError(
+                    "character class",
+                    mapped_class.to_string(),
+                )
+            })?;
 
-            let raw_mount = data.i64(21)?;
-            let masked_mount = raw_mount & 0xff;
-            updated.mount = FromPrimitive::from_i64(masked_mount);
-            if updated.mount.is_none() && !matches!(masked_mount, 0 | -1) {
-                warn!("There might be a new character mount -> {masked_mount}");
-            }
-
-            data.ignore(22, "unknown other-player save value");
-            let raw_armor = data.i64(23)?;
-            updated.armor = u64::try_from(raw_armor).unwrap_or_else(|_| {
-                warn!(
-                    "Invalid value for total armor in server response: \
-                     {raw_armor}"
-                );
-                0
-            });
-            let raw_min_damage = data.i64(24)?;
-            updated.min_damage =
-                u32::try_from(raw_min_damage).unwrap_or_else(|_| {
-                    warn!(
-                        "Invalid value for min damage in server response: \
-                         {raw_min_damage}"
-                    );
-                    0
-                });
-            let raw_max_damage = data.i64(25)?;
-            updated.max_damage =
-                u32::try_from(raw_max_damage).unwrap_or_else(|_| {
-                    warn!(
-                        "Invalid value for max damage in server response: \
-                         {raw_max_damage}"
-                    );
-                    0
-                });
-            let raw_portal_damage = data.i64(26)?;
-            updated.portal_dmg_bonus = u32::try_from(raw_portal_damage)
-                .map_err(|_| {
-                    SFError::ParsingError(
-                        "portal dmg bonus",
-                        raw_portal_damage.to_string(),
-                    )
-                })?;
-            data.ignore(27, "unknown other-player save value");
-            let raw_portal_hp = data.i64(28)?;
-            updated.portal_hp_bonus = u32::try_from(raw_portal_hp)
-                .unwrap_or_else(|_| {
-                    warn!(
-                        "Invalid value for portal hp bonus in server \
-                         response: {raw_portal_hp}"
-                    );
-                    0
-                });
-            updated.mount_end = data.server_time(29, server_time)?;
-
-            update_attribute_block(&mut updated.attribute_basis, data, 30)?;
-            update_attribute_block(&mut updated.attribute_additions, data, 35)?;
-            update_attribute_block(
-                &mut updated.attribute_times_bought,
-                data,
-                40,
-            )?;
-
-            let scrapbook_count = data.i64(66)?;
-            if scrapbook_count >= 10000 {
-                let raw_scrapbook = scrapbook_count - 10000;
-                updated.scrapbook_count =
-                    Some(u32::try_from(raw_scrapbook).unwrap_or_else(|_| {
-                        warn!(
-                            "Invalid value for scrapbook count in server \
-                             response: {raw_scrapbook}"
-                        );
-                        0
-                    }));
-            }
-            let raw_gladiator_lvl = data.i64(69)?;
-            updated.gladiator_lvl = u32::try_from(raw_gladiator_lvl)
-                .unwrap_or_else(|_| {
-                    warn!(
-                        "Invalid value for gladiator lvl in server response: \
-                         {raw_gladiator_lvl}"
-                    );
-                    0
-                });
-
-            data.ignore(45..66, "unmodelled other-player save values");
-            data.ignore(67..69, "unmodelled other-player save values");
-            data.ignore(70..data.len(), "extra other-player save values");
-            Ok(())
-        })();
-        if let Err(err) = parsed {
-            data.ignore_all("malformed other-player save record");
-            return Err(err);
+        let raw_mount = data.i64(21)?;
+        let masked_mount = raw_mount & 0xff;
+        updated.mount = FromPrimitive::from_i64(masked_mount);
+        if updated.mount.is_none() && !matches!(masked_mount, 0 | -1) {
+            warn!("There might be a new character mount -> {masked_mount}");
         }
+
+        data.ignore(22, "unknown other-player save value");
+        let raw_armor = data.i64(23)?;
+        updated.armor = u64::try_from(raw_armor).unwrap_or_else(|_| {
+            warn!(
+                "Invalid value for total armor in server response: {raw_armor}"
+            );
+            0
+        });
+        let raw_min_damage = data.i64(24)?;
+        updated.min_damage =
+            u32::try_from(raw_min_damage).unwrap_or_else(|_| {
+                warn!(
+                    "Invalid value for min damage in server response: \
+                     {raw_min_damage}"
+                );
+                0
+            });
+        let raw_max_damage = data.i64(25)?;
+        updated.max_damage =
+            u32::try_from(raw_max_damage).unwrap_or_else(|_| {
+                warn!(
+                    "Invalid value for max damage in server response: \
+                     {raw_max_damage}"
+                );
+                0
+            });
+        let raw_portal_damage = data.i64(26)?;
+        updated.portal_dmg_bonus =
+            u32::try_from(raw_portal_damage).map_err(|_| {
+                SFError::ParsingError(
+                    "portal dmg bonus",
+                    raw_portal_damage.to_string(),
+                )
+            })?;
+        data.ignore(27, "unknown other-player save value");
+        let raw_portal_hp = data.i64(28)?;
+        updated.portal_hp_bonus =
+            u32::try_from(raw_portal_hp).unwrap_or_else(|_| {
+                warn!(
+                    "Invalid value for portal hp bonus in server response: \
+                     {raw_portal_hp}"
+                );
+                0
+            });
+        updated.mount_end = data.server_time(29, server_time)?;
+
+        update_attribute_block(&mut updated.attribute_basis, data, 30)?;
+        update_attribute_block(&mut updated.attribute_additions, data, 35)?;
+        update_attribute_block(&mut updated.attribute_times_bought, data, 40)?;
+
+        let scrapbook_count = data.i64(66)?;
+        if scrapbook_count >= 10000 {
+            let raw_scrapbook = scrapbook_count - 10000;
+            updated.scrapbook_count =
+                Some(u32::try_from(raw_scrapbook).unwrap_or_else(|_| {
+                    warn!(
+                        "Invalid value for scrapbook count in server \
+                         response: {raw_scrapbook}"
+                    );
+                    0
+                }));
+        }
+        let raw_gladiator_lvl = data.i64(69)?;
+        updated.gladiator_lvl = u32::try_from(raw_gladiator_lvl)
+            .unwrap_or_else(|_| {
+                warn!(
+                    "Invalid value for gladiator lvl in server response: \
+                     {raw_gladiator_lvl}"
+                );
+                0
+            });
+
+        data.ignore(45..66, "unmodelled other-player save values");
+        data.ignore(67..69, "unmodelled other-player save values");
+        data.ignore(70..data.len(), "extra other-player save values");
         *self = updated;
         Ok(())
     }
@@ -1003,28 +905,14 @@ impl OtherPlayer {
         &mut self,
         data: &Vals<'_>,
     ) -> Result<(), SFError> {
-        let parsed = (|| {
-            let raw_level = data.i64(0)?;
-            let level = u16::try_from(raw_level).unwrap_or_else(|_| {
-                warn!(
-                    "Invalid value for wall_lvl in server response: \
-                     {raw_level}"
-                );
-                0
-            });
-            data.ignore(1..data.len(), "extra other-player unit levels");
-            Ok::<_, SFError>(level)
-        })();
-        match parsed {
-            Ok(level) => {
-                self.wall_combat_lvl = level;
-                Ok(())
-            }
-            Err(err) => {
-                data.ignore_all("malformed other-player unit levels");
-                Err(err)
-            }
-        }
+        let raw_level = data.i64(0)?;
+        let level = u16::try_from(raw_level).unwrap_or_else(|_| {
+            warn!("Invalid value for wall_lvl in server response: {raw_level}");
+            0
+        });
+        data.ignore(1..data.len(), "extra other-player unit levels");
+        self.wall_combat_lvl = level;
+        Ok(())
     }
 }
 
@@ -1074,37 +962,31 @@ impl CombatLogEntry {
         data: &Vals<'_>,
         server_time: ServerTime,
     ) -> Result<CombatLogEntry, SFError> {
-        let result = (|| {
-            let msg_id = data.i64(0)?;
-            let player_name = data.str(1)?.to_owned();
-            let won = data.str(2)? == "1";
-            let battle_type = data.i64(3)?;
-            let timestamp = data.i64(4)?;
-            let time = server_time
-                .convert_to_local(timestamp, "combat time")
-                .ok_or_else(|| {
+        let msg_id = data.i64(0)?;
+        let player_name = data.str(1)?.to_owned();
+        let won = data.str(2)? == "1";
+        let battle_type = data.i64(3)?;
+        let timestamp = data.i64(4)?;
+        let time = server_time
+            .convert_to_local(timestamp, "combat time")
+            .ok_or_else(|| {
                 SFError::ParsingError("combat time", timestamp.to_string())
             })?;
-            let battle_type =
-                FromPrimitive::from_i64(battle_type).ok_or_else(|| {
-                    SFError::ParsingError(
-                        "combat mt",
-                        format!("{battle_type} @ {time:?}"),
-                    )
-                })?;
-            data.ignore(5..data.len(), "extra combat log values");
-            Ok(Self {
-                msg_id,
-                player_name,
-                won,
-                battle_type,
-                time,
-            })
-        })();
-        if result.is_err() {
-            data.ignore_all("malformed combat log record");
-        }
-        result
+        let battle_type =
+            FromPrimitive::from_i64(battle_type).ok_or_else(|| {
+                SFError::ParsingError(
+                    "combat mt",
+                    format!("{battle_type} @ {time:?}"),
+                )
+            })?;
+        data.ignore(5..data.len(), "extra combat log values");
+        Ok(Self {
+            msg_id,
+            player_name,
+            won,
+            battle_type,
+            time,
+        })
     }
 }
 
@@ -1210,33 +1092,27 @@ impl NewsEntry {
         data: &Vals<'_>,
         server_time: ServerTime,
     ) -> Result<NewsEntry, SFError> {
-        let result = (|| {
-            let read = data.str(0)? == "1";
-            let title = from_sf_string(data.str(1)?);
-            let raw_timestamp = data.get(2)?;
-            let Ok(timestamp) = raw_timestamp.parse::<i64>() else {
-                return Err(SFError::ParsingError(
-                    "invalid news ts",
-                    raw_timestamp.to_owned(),
-                ));
-            };
-            let published_at = server_time
-                .convert_to_local(timestamp, "msg_date")
-                .ok_or_else(|| {
-                    SFError::ParsingError("msg date", timestamp.to_string())
-                })?;
-            data.ignore(3..data.len(), "extra news values");
-            Ok(Self {
-                news_id: timestamp,
-                date: published_at,
-                title,
-                read,
-            })
-        })();
-        if result.is_err() {
-            data.ignore_all("malformed news record");
-        }
-        result
+        let read = data.str(0)? == "1";
+        let title = from_sf_string(data.str(1)?);
+        let raw_timestamp = data.get(2)?;
+        let Ok(timestamp) = raw_timestamp.parse::<i64>() else {
+            return Err(SFError::ParsingError(
+                "invalid news ts",
+                raw_timestamp.to_owned(),
+            ));
+        };
+        let published_at = server_time
+            .convert_to_local(timestamp, "msg_date")
+            .ok_or_else(|| {
+                SFError::ParsingError("msg date", timestamp.to_string())
+            })?;
+        data.ignore(3..data.len(), "extra news values");
+        Ok(Self {
+            news_id: timestamp,
+            date: published_at,
+            title,
+            read,
+        })
     }
 }
 
@@ -1281,113 +1157,104 @@ impl OtherGuild {
         server_time: ServerTime,
     ) -> Result<(), SFError> {
         let mut updated = self.clone();
-        let parsed = (|| -> Result<(), SFError> {
-            let raw_member_count = required_guild_i64(data, 3)?;
-            updated.member_count = u8::try_from(raw_member_count)
-                .unwrap_or_else(|_| {
-                    warn!(
-                        "Invalid value for member count in server response: \
-                         {raw_member_count}"
-                    );
-                    0
-                });
-            let member_count = usize::from(updated.member_count);
-            let raw_raid_count = required_guild_i64(data, 8)?;
-            updated.finished_raids = u16::try_from(raw_raid_count)
-                .unwrap_or_else(|_| {
-                    warn!(
-                        "Invalid value for raid count in server response: \
-                         {raw_raid_count}"
-                    );
-                    0
-                });
-            let raw_guild_honor = required_guild_i64(data, 13)?;
-            updated.honor =
-                u32::try_from(raw_guild_honor).unwrap_or_else(|_| {
-                    warn!(
-                        "Invalid value for other guild honor in server \
-                         response: {raw_guild_honor}"
-                    );
-                    0
-                });
-
-            updated.members.resize_with(member_count, Default::default);
-            for (idx, member) in updated.members.iter_mut().enumerate() {
-                let raw_lvl = required_guild_i64(data, 64 + idx)?;
-                member.level = u16::try_from(raw_lvl).unwrap_or_else(|_| {
-                    warn!(
-                        "Invalid value for other guild member level in server \
-                         response: {raw_lvl}"
-                    );
-                    0
-                });
-                member.last_active = server_time.convert_to_local(
-                    required_guild_i64(data, 114 + idx)?,
-                    "other guild member active",
+        let raw_member_count = required_guild_i64(data, 3)?;
+        updated.member_count =
+            u8::try_from(raw_member_count).unwrap_or_else(|_| {
+                warn!(
+                    "Invalid value for member count in server response: \
+                     {raw_member_count}"
                 );
-                let raw_treasure_lvl = required_guild_i64(data, 214 + idx)?;
-                member.treasure_lvl = u16::try_from(raw_treasure_lvl)
-                    .unwrap_or_else(|_| {
-                        warn!(
-                            "Invalid value for other guild member treasure \
-                             levels in server response: {raw_treasure_lvl}"
-                        );
-                        0
-                    });
-                let raw_instructor_lvl = required_guild_i64(data, 264 + idx)?;
-                member.instructor_lvl = u16::try_from(raw_instructor_lvl)
-                    .unwrap_or_else(|_| {
-                        warn!(
-                            "Invalid value for other guild member instructor \
-                             levels in server response: {raw_instructor_lvl}"
-                        );
-                        0
-                    });
-                let raw_rank = required_guild_i64(data, 314 + idx)?;
-                member.rank =
-                    FromPrimitive::from_i64(raw_rank).unwrap_or_else(|| {
-                        if !matches!(raw_rank, 0 | -1) {
-                            warn!(
-                                "There might be a new other guild member \
-                                 ranks -> {raw_rank}"
-                            );
-                        }
-                        GuildRank::Member
-                    });
-                let raw_pet_lvl = required_guild_i64(data, 390 + idx)?;
-                member.pet_lvl =
-                    u16::try_from(raw_pet_lvl).unwrap_or_else(|_| {
-                        warn!(
-                            "Invalid value for other guild pet levels in \
-                             server response: {raw_pet_lvl}"
-                        );
-                        0
-                    });
-            }
-
-            data.ignore_unmodelled(
-                &[
-                    0..3,
-                    4..8,
-                    9..13,
-                    14..64,
-                    164..214,
-                    364..390,
-                    64 + member_count..114,
-                    114 + member_count..164,
-                    214 + member_count..264,
-                    264 + member_count..314,
-                    314 + member_count..364,
-                    390 + member_count..data.len(),
-                ],
-                "unmodelled other guild values",
+                0
+            });
+        let member_count = usize::from(updated.member_count);
+        let raw_raid_count = required_guild_i64(data, 8)?;
+        updated.finished_raids =
+            u16::try_from(raw_raid_count).unwrap_or_else(|_| {
+                warn!(
+                    "Invalid value for raid count in server response: \
+                     {raw_raid_count}"
+                );
+                0
+            });
+        let raw_guild_honor = required_guild_i64(data, 13)?;
+        updated.honor = u32::try_from(raw_guild_honor).unwrap_or_else(|_| {
+            warn!(
+                "Invalid value for other guild honor in server response: \
+                 {raw_guild_honor}"
             );
-            Ok(())
-        })();
-        if let Err(err) = parsed {
-            data.ignore_all("malformed other guild record");
-            return Err(err);
+            0
+        });
+
+        updated.members.resize_with(member_count, Default::default);
+        for (idx, member) in updated.members.iter_mut().enumerate() {
+            let raw_lvl = required_guild_i64(data, 64 + idx)?;
+            member.level = u16::try_from(raw_lvl).unwrap_or_else(|_| {
+                warn!(
+                    "Invalid value for other guild member level in server \
+                     response: {raw_lvl}"
+                );
+                0
+            });
+            member.last_active = server_time.convert_to_local(
+                required_guild_i64(data, 114 + idx)?,
+                "other guild member active",
+            );
+            let raw_treasure_lvl = required_guild_i64(data, 214 + idx)?;
+            member.treasure_lvl = u16::try_from(raw_treasure_lvl)
+                .unwrap_or_else(|_| {
+                    warn!(
+                        "Invalid value for other guild member treasure levels \
+                         in server response: {raw_treasure_lvl}"
+                    );
+                    0
+                });
+            let raw_instructor_lvl = required_guild_i64(data, 264 + idx)?;
+            member.instructor_lvl = u16::try_from(raw_instructor_lvl)
+                .unwrap_or_else(|_| {
+                    warn!(
+                        "Invalid value for other guild member instructor \
+                         levels in server response: {raw_instructor_lvl}"
+                    );
+                    0
+                });
+            let raw_rank = required_guild_i64(data, 314 + idx)?;
+            member.rank =
+                FromPrimitive::from_i64(raw_rank).unwrap_or_else(|| {
+                    if !matches!(raw_rank, 0 | -1) {
+                        warn!(
+                            "There might be a new other guild member ranks -> \
+                             {raw_rank}"
+                        );
+                    }
+                    GuildRank::Member
+                });
+            let raw_pet_lvl = required_guild_i64(data, 390 + idx)?;
+            member.pet_lvl = u16::try_from(raw_pet_lvl).unwrap_or_else(|_| {
+                warn!(
+                    "Invalid value for other guild pet levels in server \
+                     response: {raw_pet_lvl}"
+                );
+                0
+            });
         }
+
+        data.ignore_unmodelled(
+            &[
+                0..3,
+                4..8,
+                9..13,
+                14..64,
+                164..214,
+                364..390,
+                64 + member_count..114,
+                114 + member_count..164,
+                214 + member_count..264,
+                264 + member_count..314,
+                314 + member_count..364,
+                390 + member_count..data.len(),
+            ],
+            "unmodelled other guild values",
+        );
         *self = updated;
         Ok(())
     }
@@ -1400,6 +1267,28 @@ impl OtherGuild {
     }
 }
 
+fn parse_relation_entry(
+    values: &Vals<'_>,
+) -> Result<Option<RelationEntry>, SFError> {
+    let id = values.u32(0)?;
+    let name = values.str(1)?.to_owned();
+    let guild = values.str(2)?.to_owned();
+    let level = values.u16(3)?;
+    let relation = match values.str(4)? {
+        "-1" => Some(Relationship::Ignored),
+        "1" => Some(Relationship::Friend),
+        _ => None,
+    };
+    values.ignore(5..values.len(), "extra friendslist values");
+    Ok(relation.map(|relation| RelationEntry {
+        id,
+        name,
+        guild,
+        level,
+        relation,
+    }))
+}
+
 impl Character {
     pub(crate) fn update_relations(&mut self, data: &Vals<'_>) {
         self.relations.clear();
@@ -1408,32 +1297,10 @@ impl Character {
                 continue;
             }
             let values = Vals::by(record, ',');
-            let parsed = (|| {
-                let id = values.u32(0)?;
-                let name = values.str(1)?.to_owned();
-                let guild = values.str(2)?.to_owned();
-                let level = values.u16(3)?;
-                let relation = match values.str(4)? {
-                    "-1" => Some(Relationship::Ignored),
-                    "1" => Some(Relationship::Friend),
-                    _ => None,
-                };
-                values.ignore(5..values.len(), "extra friendslist values");
-                Ok::<_, SFError>(relation.map(|relation| RelationEntry {
-                    id,
-                    name,
-                    guild,
-                    level,
-                    relation,
-                }))
-            })();
-            match parsed {
+            match parse_relation_entry(&values) {
                 Ok(Some(entry)) => self.relations.push(entry),
                 Ok(None) => {}
-                Err(_) => {
-                    values.ignore_all("malformed friendslist record");
-                    warn!("bad friendslist entry: {record}");
-                }
+                Err(_) => warn!("bad friendslist entry: {record}"),
             }
         }
     }
@@ -1831,7 +1698,7 @@ mod tests {
     }
 
     #[test]
-    fn malformed_hall_of_fame_records_are_consumed_and_rejected_whole() {
+    fn malformed_hall_of_fame_records_are_rejected_whole() {
         for raw in [
             "",
             "1,Alice",
@@ -1843,7 +1710,6 @@ mod tests {
         ] {
             let data = Vals::by(raw, ',');
             assert!(HallOfFamePlayer::parse(&data).is_err());
-            data.assert_all_read();
         }
         for raw in [
             "",
@@ -1854,7 +1720,6 @@ mod tests {
         ] {
             let data = Vals::by(raw, ',');
             assert!(HallOfFameGuild::parse(&data).is_err());
-            data.assert_all_read();
         }
         for raw in [
             "",
@@ -1864,7 +1729,6 @@ mod tests {
         ] {
             let data = Vals::by(raw, ',');
             assert!(HallOfFamePets::parse(&data).is_err());
-            data.assert_all_read();
         }
         for raw in [
             "",
@@ -1875,7 +1739,6 @@ mod tests {
         ] {
             let data = Vals::by(raw, ',');
             assert!(HallOfFameFortress::parse(&data).is_err());
-            data.assert_all_read();
         }
         for raw in [
             "",
@@ -1886,12 +1749,10 @@ mod tests {
         ] {
             let data = Vals::by(raw, ',');
             assert!(HallOfFameUnderworld::parse(&data).is_err());
-            data.assert_all_read();
         }
 
         let data = Vals::by("1,Alice,Guild,42,99,0,de", ',');
         let err = HallOfFamePlayer::parse(&data).unwrap_err();
-        data.assert_all_read();
         assert!(matches!(err, SFError::ParsingError(name, value)
             if name == "hof player class" && value == "-1"));
     }
@@ -2099,14 +1960,12 @@ mod tests {
         let unknown = Vals::by("8,Bob,0,999,1700000000,tail", ',');
         let err =
             CombatLogEntry::parse(&unknown, ServerTime::default()).unwrap_err();
-        unknown.assert_all_read();
         assert!(matches!(err, SFError::ParsingError(name, value)
             if name == "combat mt" && value.contains("999 @")));
 
         let bad_time = Vals::by("9,Bob,0,2,0,tail", ',');
         let err = CombatLogEntry::parse(&bad_time, ServerTime::default())
             .unwrap_err();
-        bad_time.assert_all_read();
         assert!(matches!(err, SFError::ParsingError(name, _)
             if name == "combat time"));
     }
@@ -2223,7 +2082,6 @@ mod tests {
             let raw = values.join("/");
             let data = Vals::from(raw.as_str());
             let err = player.update(&data, server_time).unwrap_err();
-            data.assert_all_read();
             assert!(matches!(err, SFError::ParsingError(name, _)
                 if name == expected_name));
             assert_eq!(format!("{player:?}"), before);
@@ -2234,7 +2092,6 @@ mod tests {
         let raw = values.join("/");
         let data = Vals::from(raw.as_str());
         assert!(player.update(&data, server_time).is_err());
-        data.assert_all_read();
         assert_eq!(format!("{player:?}"), before);
     }
 
@@ -2278,7 +2135,6 @@ mod tests {
         for raw in ["0/1/2/bad/4/5/tail", "0/1/2/3/4", "0/-1/2/3/4/5"] {
             let data = Vals::from(raw);
             assert!(player.update_pet_bonus(&data).is_err());
-            data.assert_all_read();
             assert_eq!(format!("{player:?}"), before);
         }
     }
@@ -2310,7 +2166,6 @@ mod tests {
         for raw in ["1/2/3/bad/5/6/tail", "1/2/3/4/5"] {
             let data = Vals::from(raw);
             assert!(player.update_fortress(&data).is_err());
-            data.assert_all_read();
             assert_eq!(format!("{player:?}"), before);
         }
 
@@ -2351,7 +2206,6 @@ mod tests {
         for raw in ["", "bad/tail"] {
             let data = Vals::from(raw);
             assert!(player.update_unit_levels(&data).is_err());
-            data.assert_all_read();
             assert_eq!(format!("{player:?}"), before);
         }
     }
@@ -2431,7 +2285,6 @@ mod tests {
         };
         let before = format!("{guild:?}");
         assert!(guild.update(&data, ServerTime::default()).is_err());
-        data.assert_all_read();
         assert_eq!(format!("{guild:?}"), before);
     }
 

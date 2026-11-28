@@ -1231,7 +1231,6 @@ impl Achievements {
         self.0.clear();
         if !data.len().is_multiple_of(2) {
             warn!("achievement data has the wrong length: {}", data.len());
-            data.ignore_all("achievement data has the wrong length");
             return Ok(());
         }
 
@@ -2068,7 +2067,6 @@ mod tests {
 
         let data = Vals::from("1/0/10");
         achievements.update(&data).unwrap();
-        data.assert_all_read();
         assert_eq!(achievements.0, Vec::new());
 
         let data = Vals::from("1/0/bad/20");

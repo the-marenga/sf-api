@@ -303,11 +303,9 @@ impl LegendaryDungeon {
             match Item::parse(&chunk) {
                 Ok(Some(item)) => self.pending_items.push(item),
                 Ok(None) => {
-                    chunk.ignore_all("empty pending legendary dungeon item");
                     log::warn!("Could not parse pending ld item");
                 }
                 Err(err) => {
-                    chunk.ignore_all("invalid pending legendary dungeon item");
                     log::warn!("Could not parse pending ld item: {err}");
                 }
             }

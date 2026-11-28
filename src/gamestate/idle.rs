@@ -68,57 +68,50 @@ impl IdleGame {
             return None;
         }
 
-        let parsed = (|| {
-            let resets = u32::try_from(data.i64(2).ok()?).ok()?;
-            let raw_merchant = data.i64(63).ok()?;
-            let merchant_new_goods =
-                server_time.convert_to_local(raw_merchant, "trader time")?;
+        let resets = u32::try_from(data.i64(2).ok()?).ok()?;
+        let raw_merchant = data.i64(63).ok()?;
+        let merchant_new_goods =
+            server_time.convert_to_local(raw_merchant, "trader time")?;
 
-            let mut res = IdleGame {
-                resets,
-                merchant_new_goods,
-                current_money: data.bigint(72).ok()?,
-                total_sacrificed: data.bigint(73).ok()?,
-                _current_money_2: data.bigint(74).ok()?,
-                sacrifice_runes: data.bigint(75).ok()?,
-                current_runes: data.bigint(76).ok()?,
-                buildings: EnumMap::default(),
-            };
+        let mut res = IdleGame {
+            resets,
+            merchant_new_goods,
+            current_money: data.bigint(72).ok()?,
+            total_sacrificed: data.bigint(73).ok()?,
+            _current_money_2: data.bigint(74).ok()?,
+            sacrifice_runes: data.bigint(75).ok()?,
+            current_runes: data.bigint(76).ok()?,
+            buildings: EnumMap::default(),
+        };
 
-            // We could do this above.. but I do not want to..
-            for (pos, building) in
-                res.buildings.as_mut_array().iter_mut().enumerate()
-            {
-                building.level = u32::try_from(data.i64(pos + 3).ok()?).ok()?;
-                building.earning = data.bigint(pos + 13).ok()?;
-                building.cycle_start = server_time.convert_to_local(
-                    data.i64(pos + 23).ok()?,
-                    "idle cycle start time",
-                );
-                building.cycle_end = server_time.convert_to_local(
-                    data.i64(pos + 33).ok()?,
-                    "idle cycle end time",
-                );
-                building.golden =
-                    data.bigint(pos + 53).ok()? == BigInt::from(1);
-                building.upgrade_cost = data.bigint(pos + 78).ok()?;
-                building.upgrade_cost_10x = data.bigint(pos + 88).ok()?;
-                building.upgrade_cost_25x = data.bigint(pos + 98).ok()?;
-                building.upgrade_cost_100x = data.bigint(pos + 108).ok()?;
-            }
-
-            data.ignore(0..2, "unused idle values");
-            data.ignore(43..52, "unused idle values");
-            data.ignore(52, "unused idle value");
-            data.ignore(64..72, "unused idle values");
-            data.ignore(77, "unused idle value");
-            data.ignore(118..data.len(), "extra idle values");
-            Some(res)
-        })();
-        if parsed.is_none() {
-            data.ignore_all("malformed idle game data");
+        // We could do this above.. but I do not want to..
+        for (pos, building) in
+            res.buildings.as_mut_array().iter_mut().enumerate()
+        {
+            building.level = u32::try_from(data.i64(pos + 3).ok()?).ok()?;
+            building.earning = data.bigint(pos + 13).ok()?;
+            building.cycle_start = server_time.convert_to_local(
+                data.i64(pos + 23).ok()?,
+                "idle cycle start time",
+            );
+            building.cycle_end = server_time.convert_to_local(
+                data.i64(pos + 33).ok()?,
+                "idle cycle end time",
+            );
+            building.golden = data.bigint(pos + 53).ok()? == BigInt::from(1);
+            building.upgrade_cost = data.bigint(pos + 78).ok()?;
+            building.upgrade_cost_10x = data.bigint(pos + 88).ok()?;
+            building.upgrade_cost_25x = data.bigint(pos + 98).ok()?;
+            building.upgrade_cost_100x = data.bigint(pos + 108).ok()?;
         }
-        parsed
+
+        data.ignore(0..2, "unused idle values");
+        data.ignore(43..52, "unused idle values");
+        data.ignore(52, "unused idle value");
+        data.ignore(64..72, "unused idle values");
+        data.ignore(77, "unused idle value");
+        data.ignore(118..data.len(), "extra idle values");
+        Some(res)
     }
 }
 
@@ -235,7 +228,6 @@ mod tests {
         assert!(
             IdleGame::parse_idle_game(&data, ServerTime::default()).is_none()
         );
-        data.assert_all_read();
     }
 
     #[test]

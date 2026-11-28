@@ -150,7 +150,6 @@ impl Fight {
             data.str(3).ok(),
         ) else {
             warn!("Invalid fight group: {data}");
-            data.ignore_all("invalid fight group");
             return;
         };
 
@@ -184,7 +183,6 @@ impl SingleFight {
             self.fighter_a = None;
             self.fighter_b = None;
             warn!("Fighter response too short");
-            data.ignore_all("fighter response too short");
             return;
         }
 
