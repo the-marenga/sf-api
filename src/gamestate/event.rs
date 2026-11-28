@@ -10,18 +10,6 @@ use crate::{
     response::Vals,
 };
 
-fn parse_enum_opt<T: FromPrimitive>(raw: i64, name: &str) -> Option<T> {
-    let value = T::from_i64(raw);
-    if value.is_none() && !matches!(raw, 0 | -1) {
-        warn!("There might be a new {name} -> {raw}");
-    }
-    value
-}
-
-fn parse_enum_or<T: FromPrimitive + Default>(raw: i64, name: &str) -> T {
-    parse_enum_opt(raw, name).unwrap_or_default()
-}
-
 fn all_numeric_zero(data: &Vals<'_>) -> bool {
     data.values().iter().all(|value| {
         value.is_empty() || value.parse::<i64>().is_ok_and(|raw| raw == 0)
@@ -229,7 +217,7 @@ impl WorldBossEvent {
         self.catalysts = data.u32_or(0, 0);
         self.medals = data.u32_or(1, 0);
         self.rank = data.u32_or(2, 0);
-        self.current_segment = parse_enum_opt(data.i64_or(3, 0), "wb level");
+        self.current_segment = data.enum_opt(3);
         data.ignore(4, "unknown world boss character field, observed 576");
 
         self.attack_timer = data.server_time_opt(5, server_time);
@@ -323,7 +311,7 @@ impl WorldBossProjectile {
         }
         data.ignore(3..data.len(), "extra world boss projectile values");
         Some(Self {
-            typ: parse_enum_or(data.i64_or(0, 0), "wb ammo typ"),
+            typ: data.enum_opt(0).unwrap_or_default(),
             amount: data.u32_or(1, 0),
             extra_dmg: data.u32_or(2, 0),
         })
@@ -352,7 +340,7 @@ impl WorldBossBattle {
     pub(crate) fn parse(data: &Vals<'_>) -> Self {
         let boss_nr = data.u32_or(0, 0);
         let unknown = data.i64_or(1, 0);
-        let weak_point = parse_enum_opt(data.i64_or(2, 0), "wb weak point");
+        let weak_point = data.enum_opt(2);
         let weak_point_hit = data.u32_or(3, 0) == 1;
         let mut segments = EnumMap::default();
 
@@ -527,11 +515,8 @@ impl WorldBossCatapult {
                 continue;
             }
             *upgrade = Some(WorldBossCatapultUpgrade {
-                typ: parse_enum_or(chunk.i64_or(0, 0), "wb upgrade type"),
-                restriction: parse_enum_opt(
-                    chunk.i64_or(1, 0),
-                    "wb upgrade restrict",
-                ),
+                typ: chunk.enum_opt(0).unwrap_or_default(),
+                restriction: chunk.enum_opt(1),
                 amount: chunk.u8_or(2, 0),
                 effect_val: chunk.i64_or(3, 0),
             });
@@ -580,7 +565,7 @@ impl ProjectileOffer {
                 price: data.u32_or(5, 250),
             };
         Self {
-            typ: parse_enum_or(data.i64_or(0, 0), "wb po typ"),
+            typ: data.enum_opt(0).unwrap_or_default(),
             buy_options,
             effect_val: data.i64_or(3, 0),
         }
@@ -618,8 +603,8 @@ pub struct UpgradeOffer {
 impl UpgradeOffer {
     pub(crate) fn parse(data: &Vals<'_>) -> Self {
         Self {
-            typ: parse_enum_or(data.i64_or(0, 0), "wb upgrade typ"),
-            restriction: parse_enum_opt(data.i64_or(1, 0), "wb ug restrict"),
+            typ: data.enum_opt(0).unwrap_or_default(),
+            restriction: data.enum_opt(1),
             effect_value: data.i64_or(2, 0),
             raw_main_price: data.u64_or(3, u64::MAX),
             main_price_type: RewardType::parse(data.i64_or(4, 0)),

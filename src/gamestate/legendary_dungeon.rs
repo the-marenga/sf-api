@@ -10,18 +10,6 @@ use crate::{
     response::Vals,
 };
 
-fn parse_enum_or<T: FromPrimitive + Default>(raw: i64, name: &str) -> T {
-    parse_enum_opt(raw, name).unwrap_or_default()
-}
-
-fn parse_enum_opt<T: FromPrimitive>(raw: i64, name: &str) -> Option<T> {
-    let value = T::from_i64(raw);
-    if value.is_none() && !matches!(raw, 0 | -1) {
-        log::warn!("There might be a new {name} -> {raw}");
-    }
-    value
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 /// Information about the legendary dungeon event
@@ -268,7 +256,7 @@ impl LegendaryDungeon {
             );
         }
 
-        self.stage = parse_enum_or(data.i64_or(15, -1), "dungeon stage");
+        self.stage = data.enum_opt(15).unwrap_or_default();
 
         // 16 => gem count
         data.ignore(16, "gem count");
@@ -278,11 +266,11 @@ impl LegendaryDungeon {
 
         if self.stage == LegendaryDungeonStage::DoorSelect {
             for (pos, v) in self.doors.iter_mut().enumerate() {
-                v.typ = parse_enum_or(data.i64_or(19 + pos, 0), "ld door typ");
+                v.typ = data.enum_opt(19 + pos).unwrap_or_default();
                 v.trap = data.enum_opt(25 + pos);
             }
         } else {
-            self.room_type = parse_enum_or(data.i64_or(19, 0), "ld room type");
+            self.room_type = data.enum_opt(19).unwrap_or_default();
             data.ignore(20, "second door type outside door selection");
             data.ignore(25..27, "door traps outside door selection");
         }
@@ -931,7 +919,7 @@ impl MerchantOffer {
             return None;
         }
 
-        let typ = parse_enum_or(raw_type, "ld merchant offer type");
+        let typ = data.enum_opt(0).unwrap_or_default();
         let packed: u32 = raw_packed.try_into().unwrap_or(0);
         let price: u32 = raw_price.try_into().unwrap_or(u32::MAX);
         Some(Self {
@@ -1015,15 +1003,12 @@ impl GemOfFate {
         }
 
         Some(Self {
-            typ: parse_enum_or(raw_type, "ld gof typ"),
-            advantage: parse_enum_opt(raw_advantage, "ld gof adv"),
+            typ: data.enum_opt(0).unwrap_or_default(),
+            advantage: data.enum_opt(1),
             advantage_pwr,
-            disadvantage: parse_enum_opt(raw_disadvantage, "ld gof dis"),
+            disadvantage: data.enum_opt(3),
             disadvantage_pwr,
-            disadvantage_effect: parse_enum_opt(
-                raw_disadvantage_effect,
-                "ld gof dis effect",
-            ),
+            disadvantage_effect: data.enum_opt(5),
         })
     }
 }
