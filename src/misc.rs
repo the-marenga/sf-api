@@ -5,9 +5,6 @@ use std::{
 
 use enum_map::EnumMap;
 use log::warn;
-use num_traits::FromPrimitive;
-
-use crate::error::SFError;
 
 pub const HASH_CONST: &str = "ahHoj2woo1eeChiech6ohphoB7Aithoh";
 pub const DEFAULT_CRYPTO_KEY: &str = "[_/$VV&*Qg&)r?~g";
@@ -26,36 +23,6 @@ pub fn sha1_hash(val: &str) -> String {
         _ = write!(result, "{byte:02x}");
     }
     result
-}
-
-/// Converts a raw value into the appropriate type. If that is not possible,
-/// a warning will be emitted and the given default returned. This is useful
-/// for stuff, that should not crash everything, when there is a weird value and
-/// the silent failure of `as T`, or `unwrap_or_default()` would yield worse
-/// results and/or no warning
-#[inline]
-pub(crate) fn soft_into<B: Display + Copy, T: TryFrom<B>>(
-    val: B,
-    name: &str,
-    default: T,
-) -> T {
-    val.try_into().unwrap_or_else(|_| {
-        log::warn!("Invalid value for {name} in server response: {val}");
-        default
-    })
-}
-
-/// Tries to convert val to T. If that fails a warning is emitted and none is
-/// returned
-#[inline]
-pub(crate) fn warning_try_into<B: Display + Copy, T: TryFrom<B>>(
-    val: B,
-    name: &str,
-) -> Option<T> {
-    val.try_into().ok().or_else(|| {
-        log::warn!("Invalid value for {name} in server response: {val}");
-        None
-    })
 }
 
 /// Converts the value using the function. If that fails, a warning is emitted
@@ -142,124 +109,6 @@ pub fn to_sf_string(val: &str) -> String {
     new
 }
 
-fn raw_cget<T: Copy + std::fmt::Debug>(
-    val: &[T],
-    pos: usize,
-    name: &'static str,
-) -> Result<T, SFError> {
-    val.get(pos)
-        .copied()
-        .ok_or_else(|| SFError::TooShortResponse {
-            name,
-            pos,
-            array: format!("{val:?}"),
-        })
-}
-
-pub(crate) trait CGet<T: Copy + std::fmt::Debug> {
-    fn cget(&self, pos: usize, name: &'static str) -> Result<T, SFError>;
-}
-
-impl<T: Copy + std::fmt::Debug + Display> CGet<T> for [T] {
-    fn cget(&self, pos: usize, name: &'static str) -> Result<T, SFError> {
-        raw_cget(self, pos, name)
-    }
-}
-
-#[allow(unused)]
-pub(crate) trait CCGet<T: Copy + std::fmt::Debug + Display, I: TryFrom<T>> {
-    fn csiget(
-        &self,
-        pos: usize,
-        name: &'static str,
-        def: I,
-    ) -> Result<I, SFError>;
-    fn csimget(
-        &self,
-        pos: usize,
-        name: &'static str,
-        def: I,
-        fun: fn(T) -> T,
-    ) -> Result<I, SFError>;
-    fn cwiget(
-        &self,
-        pos: usize,
-        name: &'static str,
-    ) -> Result<Option<I>, SFError>;
-    fn ciget(&self, pos: usize, name: &'static str) -> Result<I, SFError>;
-    fn cimget(
-        &self,
-        pos: usize,
-        name: &'static str,
-        fun: fn(T) -> T,
-    ) -> Result<I, SFError>;
-}
-
-impl<T: Copy + std::fmt::Debug + Display, I: TryFrom<T>> CCGet<T, I> for [T] {
-    fn csiget(
-        &self,
-        pos: usize,
-        name: &'static str,
-        def: I,
-    ) -> Result<I, SFError> {
-        let raw = raw_cget(self, pos, name)?;
-        Ok(soft_into(raw, name, def))
-    }
-
-    fn cwiget(
-        &self,
-        pos: usize,
-        name: &'static str,
-    ) -> Result<Option<I>, SFError> {
-        let raw = raw_cget(self, pos, name)?;
-        Ok(warning_try_into(raw, name))
-    }
-
-    fn csimget(
-        &self,
-        pos: usize,
-        name: &'static str,
-        def: I,
-        fun: fn(T) -> T,
-    ) -> Result<I, SFError> {
-        let raw = raw_cget(self, pos, name)?;
-        let raw = fun(raw);
-        Ok(soft_into(raw, name, def))
-    }
-
-    fn ciget(&self, pos: usize, name: &'static str) -> Result<I, SFError> {
-        let raw = raw_cget(self, pos, name)?;
-        raw.try_into()
-            .map_err(|_| SFError::ParsingError(name, raw.to_string()))
-    }
-
-    fn cimget(
-        &self,
-        pos: usize,
-        name: &'static str,
-        fun: fn(T) -> T,
-    ) -> Result<I, SFError> {
-        let raw = raw_cget(self, pos, name)?;
-        let raw = fun(raw);
-        raw.try_into()
-            .map_err(|_| SFError::ParsingError(name, raw.to_string()))
-    }
-}
-
-pub(crate) trait CSGet<T: FromStr> {
-    fn cfsuget(&self, pos: usize, name: &'static str) -> Result<T, SFError>;
-}
-
-impl<T: FromStr> CSGet<T> for [&str] {
-    fn cfsuget(&self, pos: usize, name: &'static str) -> Result<T, SFError> {
-        let raw = raw_cget(self, pos, name)?;
-        let Some(val) = warning_from_str(raw, name) else {
-            return Err(SFError::ParsingError(name, raw.to_string()));
-        };
-        Ok(val)
-    }
-}
-
 /// This is a workaround for clippy index warnings for safe index ops. It
 /// also is more convenient in some cases to use these fundtions if you want
 /// to make sure something is &mut, or &
@@ -279,36 +128,6 @@ impl<K: enum_map::Enum, V> EnumMapGet<K, V> for EnumMap<K, V> {
     fn get_mut(&mut self, key: K) -> &mut V {
         #[allow(clippy::indexing_slicing)]
         &mut self[key]
-    }
-}
-
-pub(crate) trait CFPGet<T: Into<i64> + Copy + std::fmt::Debug, R: FromPrimitive>
-{
-    fn cfpget(
-        &self,
-        pos: usize,
-        name: &'static str,
-        fun: fn(T) -> T,
-    ) -> Result<Option<R>, SFError>;
-}
-
-impl<T: Into<i64> + Copy + std::fmt::Debug, R: FromPrimitive> CFPGet<T, R>
-    for [T]
-{
-    fn cfpget(
-        &self,
-        pos: usize,
-        name: &'static str,
-        fun: fn(T) -> T,
-    ) -> Result<Option<R>, SFError> {
-        let raw = raw_cget(self, pos, name)?;
-        let raw = fun(raw);
-        let t: i64 = raw.into();
-        let res = FromPrimitive::from_i64(t);
-        if res.is_none() && t != 0 && t != -1 {
-            warn!("There might be a new {name} -> {t}");
-        }
-        Ok(res)
     }
 }
 

@@ -835,9 +835,21 @@ impl GameState {
             "usersettings" => {
                 // Contains language and flag settings
                 let vals = &val.as_str().split('/').collect::<Vec<_>>();
-                self.language = Language::parse(vals.cget(0, "client lang")?);
+                let client_lang =
+                    vals.first().ok_or_else(|| SFError::TooShortResponse {
+                        name: "client lang",
+                        pos: 0,
+                        array: format!("{vals:?}"),
+                    })?;
+                self.language = Language::parse(client_lang);
 
-                let v = match vals.cget(4, "questing setting")? {
+                let questing_setting =
+                    vals.get(4).ok_or_else(|| SFError::TooShortResponse {
+                        name: "questing setting",
+                        pos: 4,
+                        array: format!("{vals:?}"),
+                    })?;
+                let v = match *questing_setting {
                     "a" => ExpeditionSetting::PreferExpeditions,
                     "0" | "b" => ExpeditionSetting::PreferQuests,
                     x => {

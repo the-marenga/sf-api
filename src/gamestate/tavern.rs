@@ -10,14 +10,16 @@ use super::{
 use crate::{
     command::{DiceReward, DiceType},
     gamestate::rewards::{Reward, RewardType},
-    misc::{CFPGet, soft_into},
     response::Vals,
 };
 
 /// Parses a known enum from raw server data, warning about new variants.
 fn new_enum<T: FromPrimitive>(raw: i64, name: &'static str) -> Option<T> {
-    // Delegate to the legacy helper so its warning semantics stay identical.
-    [raw].cfpget(0, name, |a| a).ok().flatten()
+    let value = T::from_i64(raw);
+    if value.is_none() && !matches!(raw, 0 | -1) {
+        warn!("There might be a new {name} -> {raw}");
+    }
+    value
 }
 
 /// Anything related to things you can do in the tavern
@@ -356,7 +358,14 @@ impl Quest {
     pub(crate) fn update(&mut self, data: &Vals<'_>) {
         // NOTE: [0], [1] are just flavor text
         data.ignore(0..2, "quest flavor text");
-        self.monster_id = soft_into(-data.i64_or(2, 0), "quest monster id", 0);
+        let raw_monster_id = -data.i64_or(2, 0);
+        self.monster_id = u16::try_from(raw_monster_id).unwrap_or_else(|_| {
+            warn!(
+                "Invalid value for quest monster id in server response: \
+                 {raw_monster_id}"
+            );
+            0
+        });
         self.location_id = new_enum(data.i64_or(3, 0), "quest location id")
             .unwrap_or_default();
         self.base_length = data.u32_or(4, 100_000);
@@ -410,11 +419,23 @@ impl CurrentAction {
         match id {
             0 => CurrentAction::Idle,
             1 => CurrentAction::CityGuard {
-                hours: soft_into(sec, "city guard time", 10),
+                hours: u8::try_from(sec).unwrap_or_else(|_| {
+                    warn!(
+                        "Invalid value for city guard time in server \
+                         response: {sec}"
+                    );
+                    10
+                }),
                 busy_until,
             },
             2 => CurrentAction::Quest {
-                quest_idx: soft_into(sec, "quest index", 0),
+                quest_idx: u8::try_from(sec).unwrap_or_else(|_| {
+                    warn!(
+                        "Invalid value for quest index in server response: \
+                         {sec}"
+                    );
+                    0
+                }),
                 busy_until,
             },
             4 => CurrentAction::Expedition,
@@ -525,7 +546,15 @@ impl Expedition {
                 let heroism = pair
                     .value(1)
                     .and_then(|raw| raw.parse::<i64>().ok())
-                    .map_or(0, |raw| soft_into(raw, "e heroism", 0));
+                    .map_or(0, |raw| {
+                        i32::try_from(raw).unwrap_or_else(|_| {
+                            warn!(
+                                "Invalid value for e heroism in server \
+                                 response: {raw}"
+                            );
+                            0
+                        })
+                    });
                 ExpeditionEncounter { typ, heroism }
             })
             .collect();
@@ -658,7 +687,13 @@ impl ExpeditionBoss {
             .value(1)
             .and_then(|raw| raw.parse::<i64>().ok())
             .unwrap_or_default();
-        let items = soft_into(raw_items, "exp monster items", 3);
+        let items = u8::try_from(raw_items).unwrap_or_else(|_| {
+            warn!(
+                "Invalid value for exp monster items in server response: \
+                 {raw_items}"
+            );
+            3
+        });
         data.ignore(2.., "extra expedition boss values");
         Ok(Self { id, items })
     }
@@ -1236,12 +1271,12 @@ mod tests {
     }
 
     #[test]
-    fn warning_enum_helper_matches_legacy_fallback() {
+    fn enum_helper_matches_direct_conversion() {
         for raw in [0_i64, -1, 1, 999] {
-            let legacy = [raw].cfpget(0, "expedition target", |a| a).unwrap();
+            let direct = ExpeditionThing::from_i64(raw);
             assert_eq!(
                 new_enum::<ExpeditionThing>(raw, "expedition target"),
-                legacy
+                direct
             );
         }
     }

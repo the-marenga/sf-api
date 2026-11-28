@@ -699,7 +699,13 @@ fn update_attribute_block<A: enum_map::Enum>(
     for (idx, value) in map.values_mut().enumerate() {
         let pos = start + idx;
         if pos < data.len() {
-            *value = soft_into(data.i64(pos)?, "attribute val", 0);
+            let raw = data.i64(pos)?;
+            *value = u32::try_from(raw).unwrap_or_else(|_| {
+                warn!(
+                    "Invalid value for attribute val in server response: {raw}"
+                );
+                0
+            });
         }
     }
     Ok(())
@@ -777,13 +783,49 @@ impl OtherPlayer {
             };
 
         let mut fortress = self.fortress.clone().unwrap_or_default();
-        fortress.upgrade_count = soft_into(upgrades, "other ft upgrades", 0);
-        fortress.fortifications_level =
-            soft_into(fortifications, "other soldier fortifications", 0);
-        fortress.archer_count = soft_into(archers, "other mage count", 0);
-        fortress.mage_count = soft_into(mages, "other soldier advice", 0);
-        fortress.lootable_wood = soft_into(wood, "other lootable wood", 0);
-        fortress.lootable_stone = soft_into(stone, "other lootable stone", 0);
+        fortress.upgrade_count = u32::try_from(upgrades).unwrap_or_else(|_| {
+            warn!(
+                "Invalid value for other ft upgrades in server response: \
+                 {upgrades}"
+            );
+            0
+        });
+        fortress.fortifications_level = u16::try_from(fortifications)
+            .unwrap_or_else(|_| {
+                warn!(
+                    "Invalid value for other soldier fortifications in server \
+                     response: {fortifications}"
+                );
+                0
+            });
+        fortress.archer_count = u16::try_from(archers).unwrap_or_else(|_| {
+            warn!(
+                "Invalid value for other mage count in server response: \
+                 {archers}"
+            );
+            0
+        });
+        fortress.mage_count = u16::try_from(mages).unwrap_or_else(|_| {
+            warn!(
+                "Invalid value for other soldier advice in server response: \
+                 {mages}"
+            );
+            0
+        });
+        fortress.lootable_wood = u64::try_from(wood).unwrap_or_else(|_| {
+            warn!(
+                "Invalid value for other lootable wood in server response: \
+                 {wood}"
+            );
+            0
+        });
+        fortress.lootable_stone = u64::try_from(stone).unwrap_or_else(|_| {
+            warn!(
+                "Invalid value for other lootable stone in server response: \
+                 {stone}"
+            );
+            0
+        });
         self.fortress = Some(fortress);
         Ok(())
     }
@@ -796,14 +838,53 @@ impl OtherPlayer {
         let mut updated = self.clone();
         let parsed = (|| -> Result<(), SFError> {
             data.ignore(0, "unknown other-player save value");
-            updated.player_id = soft_into(data.i64(1)?, "player id", 0);
+            let raw_player_id = data.i64(1)?;
+            updated.player_id =
+                u32::try_from(raw_player_id).unwrap_or_else(|_| {
+                    warn!(
+                        "Invalid value for player id in server response: \
+                         {raw_player_id}"
+                    );
+                    0
+                });
             data.ignore(2, "unknown other-player save value");
-            updated.level = soft_into(data.i64(3)? & 0xffff, "level", 0);
-            updated.experience = soft_into(data.i64(4)?, "experience", 0);
-            updated.next_level_xp =
-                soft_into(data.i64(5)?, "xp to next lvl", 0);
-            updated.honor = soft_into(data.i64(6)?, "honor", 0);
-            updated.rank = soft_into(data.i64(7)?, "rank", 0);
+            let raw_level = data.i64(3)? & 0xffff;
+            updated.level = u16::try_from(raw_level).unwrap_or_else(|_| {
+                warn!(
+                    "Invalid value for level in server response: {raw_level}"
+                );
+                0
+            });
+            let raw_experience = data.i64(4)?;
+            updated.experience =
+                u64::try_from(raw_experience).unwrap_or_else(|_| {
+                    warn!(
+                        "Invalid value for experience in server response: \
+                         {raw_experience}"
+                    );
+                    0
+                });
+            let raw_next_level_xp = data.i64(5)?;
+            updated.next_level_xp = u64::try_from(raw_next_level_xp)
+                .unwrap_or_else(|_| {
+                    warn!(
+                        "Invalid value for xp to next lvl in server response: \
+                         {raw_next_level_xp}"
+                    );
+                    0
+                });
+            let raw_honor = data.i64(6)?;
+            updated.honor = u32::try_from(raw_honor).unwrap_or_else(|_| {
+                warn!(
+                    "Invalid value for honor in server response: {raw_honor}"
+                );
+                0
+            });
+            let raw_rank = data.i64(7)?;
+            updated.rank = u32::try_from(raw_rank).unwrap_or_else(|_| {
+                warn!("Invalid value for rank in server response: {raw_rank}");
+                0
+            });
             updated.portrait = Portrait::parse_vals(&data.window(8..20));
 
             let raw_race = data.i64(18)?;
@@ -829,9 +910,32 @@ impl OtherPlayer {
             }
 
             data.ignore(22, "unknown other-player save value");
-            updated.armor = soft_into(data.i64(23)?, "total armor", 0);
-            updated.min_damage = soft_into(data.i64(24)?, "min damage", 0);
-            updated.max_damage = soft_into(data.i64(25)?, "max damage", 0);
+            let raw_armor = data.i64(23)?;
+            updated.armor = u64::try_from(raw_armor).unwrap_or_else(|_| {
+                warn!(
+                    "Invalid value for total armor in server response: \
+                     {raw_armor}"
+                );
+                0
+            });
+            let raw_min_damage = data.i64(24)?;
+            updated.min_damage =
+                u32::try_from(raw_min_damage).unwrap_or_else(|_| {
+                    warn!(
+                        "Invalid value for min damage in server response: \
+                         {raw_min_damage}"
+                    );
+                    0
+                });
+            let raw_max_damage = data.i64(25)?;
+            updated.max_damage =
+                u32::try_from(raw_max_damage).unwrap_or_else(|_| {
+                    warn!(
+                        "Invalid value for max damage in server response: \
+                         {raw_max_damage}"
+                    );
+                    0
+                });
             let raw_portal_damage = data.i64(26)?;
             updated.portal_dmg_bonus = u32::try_from(raw_portal_damage)
                 .map_err(|_| {
@@ -841,8 +945,15 @@ impl OtherPlayer {
                     )
                 })?;
             data.ignore(27, "unknown other-player save value");
-            updated.portal_hp_bonus =
-                soft_into(data.i64(28)?, "portal hp bonus", 0);
+            let raw_portal_hp = data.i64(28)?;
+            updated.portal_hp_bonus = u32::try_from(raw_portal_hp)
+                .unwrap_or_else(|_| {
+                    warn!(
+                        "Invalid value for portal hp bonus in server \
+                         response: {raw_portal_hp}"
+                    );
+                    0
+                });
             updated.mount_end = data.server_time(29, server_time)?;
 
             update_attribute_block(&mut updated.attribute_basis, data, 30)?;
@@ -855,14 +966,25 @@ impl OtherPlayer {
 
             let scrapbook_count = data.i64(66)?;
             if scrapbook_count >= 10000 {
-                updated.scrapbook_count = Some(soft_into(
-                    scrapbook_count - 10000,
-                    "scrapbook count",
-                    0,
-                ));
+                let raw_scrapbook = scrapbook_count - 10000;
+                updated.scrapbook_count =
+                    Some(u32::try_from(raw_scrapbook).unwrap_or_else(|_| {
+                        warn!(
+                            "Invalid value for scrapbook count in server \
+                             response: {raw_scrapbook}"
+                        );
+                        0
+                    }));
             }
-            updated.gladiator_lvl =
-                soft_into(data.i64(69)?, "gladiator lvl", 0);
+            let raw_gladiator_lvl = data.i64(69)?;
+            updated.gladiator_lvl = u32::try_from(raw_gladiator_lvl)
+                .unwrap_or_else(|_| {
+                    warn!(
+                        "Invalid value for gladiator lvl in server response: \
+                         {raw_gladiator_lvl}"
+                    );
+                    0
+                });
 
             data.ignore(45..66, "unmodelled other-player save values");
             data.ignore(67..69, "unmodelled other-player save values");
@@ -882,7 +1004,14 @@ impl OtherPlayer {
         data: &Vals<'_>,
     ) -> Result<(), SFError> {
         let parsed = (|| {
-            let level = soft_into(data.i64(0)?, "wall_lvl", 0);
+            let raw_level = data.i64(0)?;
+            let level = u16::try_from(raw_level).unwrap_or_else(|_| {
+                warn!(
+                    "Invalid value for wall_lvl in server response: \
+                     {raw_level}"
+                );
+                0
+            });
             data.ignore(1..data.len(), "extra other-player unit levels");
             Ok::<_, SFError>(level)
         })();
@@ -996,9 +1125,13 @@ impl InboxEntry {
         server_time: ServerTime,
     ) -> Result<InboxEntry, SFError> {
         let parts = msg.splitn(4, ',').collect::<Vec<_>>();
-        let Some((title, date)) =
-            parts.cget(3, "msg title/date")?.rsplit_once(',')
-        else {
+        let raw_title_date =
+            parts.get(3).ok_or_else(|| SFError::TooShortResponse {
+                name: "msg title/date",
+                pos: 3,
+                array: format!("{parts:?}"),
+            })?;
+        let Some((title, date)) = raw_title_date.rsplit_once(',') else {
             return Err(SFError::ParsingError(
                 "title/msg comma",
                 msg.to_string(),
@@ -1025,13 +1158,35 @@ impl InboxEntry {
             return Err(SFError::ParsingError("msg date", date.to_string()));
         };
 
+        let from = parts.get(1).ok_or_else(|| SFError::TooShortResponse {
+            name: "inbox from",
+            pos: 1,
+            array: format!("{parts:?}"),
+        })?;
+        let raw_msg_id =
+            parts.first().ok_or_else(|| SFError::TooShortResponse {
+                name: "msg_id",
+                pos: 0,
+                array: format!("{parts:?}"),
+            })?;
+        let msg_id =
+            warning_from_str(raw_msg_id, "msg_id").ok_or_else(|| {
+                SFError::ParsingError("msg_id", raw_msg_id.to_string())
+            })?;
+        let raw_read =
+            parts.get(2).ok_or_else(|| SFError::TooShortResponse {
+                name: "inbox read",
+                pos: 2,
+                array: format!("{parts:?}"),
+            })?;
+
         Ok(InboxEntry {
             msg_typ,
             date,
-            from: parts.cget(1, "inbox from")?.to_string(),
-            msg_id: parts.cfsuget(0, "msg_id")?,
+            from: from.to_string(),
+            msg_id,
             title: from_sf_string(title.trim_end_matches('\t')),
-            read: parts.cget(2, "inbox read")? != "0",
+            read: *raw_read != "0",
         })
     }
 }
@@ -1127,38 +1282,67 @@ impl OtherGuild {
     ) -> Result<(), SFError> {
         let mut updated = self.clone();
         let parsed = (|| -> Result<(), SFError> {
-            updated.member_count =
-                soft_into(required_guild_i64(data, 3)?, "member count", 0);
+            let raw_member_count = required_guild_i64(data, 3)?;
+            updated.member_count = u8::try_from(raw_member_count)
+                .unwrap_or_else(|_| {
+                    warn!(
+                        "Invalid value for member count in server response: \
+                         {raw_member_count}"
+                    );
+                    0
+                });
             let member_count = usize::from(updated.member_count);
-            updated.finished_raids =
-                soft_into(required_guild_i64(data, 8)?, "raid count", 0);
-            updated.honor = soft_into(
-                required_guild_i64(data, 13)?,
-                "other guild honor",
-                0,
-            );
+            let raw_raid_count = required_guild_i64(data, 8)?;
+            updated.finished_raids = u16::try_from(raw_raid_count)
+                .unwrap_or_else(|_| {
+                    warn!(
+                        "Invalid value for raid count in server response: \
+                         {raw_raid_count}"
+                    );
+                    0
+                });
+            let raw_guild_honor = required_guild_i64(data, 13)?;
+            updated.honor =
+                u32::try_from(raw_guild_honor).unwrap_or_else(|_| {
+                    warn!(
+                        "Invalid value for other guild honor in server \
+                         response: {raw_guild_honor}"
+                    );
+                    0
+                });
 
             updated.members.resize_with(member_count, Default::default);
             for (idx, member) in updated.members.iter_mut().enumerate() {
-                member.level = soft_into(
-                    required_guild_i64(data, 64 + idx)?,
-                    "other guild member level",
-                    0,
-                );
+                let raw_lvl = required_guild_i64(data, 64 + idx)?;
+                member.level = u16::try_from(raw_lvl).unwrap_or_else(|_| {
+                    warn!(
+                        "Invalid value for other guild member level in server \
+                         response: {raw_lvl}"
+                    );
+                    0
+                });
                 member.last_active = server_time.convert_to_local(
                     required_guild_i64(data, 114 + idx)?,
                     "other guild member active",
                 );
-                member.treasure_lvl = soft_into(
-                    required_guild_i64(data, 214 + idx)?,
-                    "other guild member treasure levels",
-                    0,
-                );
-                member.instructor_lvl = soft_into(
-                    required_guild_i64(data, 264 + idx)?,
-                    "other guild member instructor levels",
-                    0,
-                );
+                let raw_treasure_lvl = required_guild_i64(data, 214 + idx)?;
+                member.treasure_lvl = u16::try_from(raw_treasure_lvl)
+                    .unwrap_or_else(|_| {
+                        warn!(
+                            "Invalid value for other guild member treasure \
+                             levels in server response: {raw_treasure_lvl}"
+                        );
+                        0
+                    });
+                let raw_instructor_lvl = required_guild_i64(data, 264 + idx)?;
+                member.instructor_lvl = u16::try_from(raw_instructor_lvl)
+                    .unwrap_or_else(|_| {
+                        warn!(
+                            "Invalid value for other guild member instructor \
+                             levels in server response: {raw_instructor_lvl}"
+                        );
+                        0
+                    });
                 let raw_rank = required_guild_i64(data, 314 + idx)?;
                 member.rank =
                     FromPrimitive::from_i64(raw_rank).unwrap_or_else(|| {
@@ -1170,11 +1354,15 @@ impl OtherGuild {
                         }
                         GuildRank::Member
                     });
-                member.pet_lvl = soft_into(
-                    required_guild_i64(data, 390 + idx)?,
-                    "other guild pet levels",
-                    0,
-                );
+                let raw_pet_lvl = required_guild_i64(data, 390 + idx)?;
+                member.pet_lvl =
+                    u16::try_from(raw_pet_lvl).unwrap_or_else(|_| {
+                        warn!(
+                            "Invalid value for other guild pet levels in \
+                             server response: {raw_pet_lvl}"
+                        );
+                        0
+                    });
             }
 
             data.ignore_unmodelled(
