@@ -1,5 +1,6 @@
 use chrono::{DateTime, Local};
 use enum_map::{Enum, EnumMap};
+use log::warn;
 use num_derive::FromPrimitive;
 use num_traits::FromPrimitive;
 use strum::{EnumCount, EnumIter};
@@ -8,7 +9,7 @@ use super::{
     AttributeType, Class, EnumMapGet, Item, SFError, ServerTime,
     items::{EQUIPMENT_PARSE_LEN, Equipment},
 };
-use crate::{misc::soft_into, response::Vals};
+use crate::response::Vals;
 
 /// The personal demon portal
 #[derive(Debug, Default, Clone)]
@@ -31,13 +32,11 @@ pub struct Portal {
 
 impl Portal {
     pub(crate) fn update(&mut self, data: &Vals<'_>, server_time: ServerTime) {
-        self.finished =
-            soft_into(data.i64_or(0, 10_000), "portal fights", 10_000);
-        self.enemy_hp_percentage = soft_into(data.i64_or(1, 0), "portal hp", 0);
+        self.finished = data.u16_or(0, 10_000);
+        self.enemy_hp_percentage = data.u8_or(1, 0);
 
         let current_day = chrono::Datelike::ordinal(&server_time.current());
-        let last_portal_day: u32 =
-            soft_into(data.i64_or(2, 0), "portal day", 0);
+        let last_portal_day = data.u32_or(2, 0);
         self.can_fight = last_portal_day != current_day;
 
         data.ignore(3..data.len(), "extra portal values");
@@ -274,7 +273,13 @@ fn update_progress<T: FromPrimitive + enum_map::Enum>(
         *dungeon = match x {
             -1 => DungeonProgress::Locked,
             x => {
-                let stage = soft_into(x, "dungeon progress", 0);
+                let stage = u16::try_from(x).unwrap_or_else(|_| {
+                    warn!(
+                        "Invalid value for dungeon progress in server \
+                         response: {x}"
+                    );
+                    0
+                });
                 if stage == 10 || stage == 100 && dungeon_id == 14 {
                     DungeonProgress::Finished
                 } else {
