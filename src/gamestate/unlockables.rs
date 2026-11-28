@@ -525,11 +525,13 @@ pub struct Witch {
 pub struct EnchantmentIdent(pub(crate) NonZeroU8);
 
 impl Witch {
-    pub(crate) fn update(&mut self, data: &[i64]) -> Result<(), SFError> {
-        self.enchantment_price = data.csiget(35, "witch price", u64::MAX)?;
+    pub(crate) fn update(&mut self, data: &Vals<'_>) -> Result<(), SFError> {
+        data.ignore(0..2, "unknown witch values");
+        self.enchantment_price =
+            soft_into(data.i64(35)?, "witch price", u64::MAX);
         self.required_item = None;
-        if data.cget(33, "w needs more")? == 0 {
-            let raw_required = data.cget(34, "w required")?;
+        if data.i64(33)? == 0 {
+            let raw_required = data.i64(34)?;
             for slot in EquipmentSlot::iter() {
                 let id = i64::from(slot.raw_id());
                 if id == raw_required {
@@ -537,27 +539,43 @@ impl Witch {
                     break;
                 }
             }
+        } else {
+            data.ignore(34, "no required item when needs more is set");
         }
         if self.required_item.is_none() {
             self.cauldron_bubbling = true;
+            data.ignore(2..4, "unused witch progress values");
         } else {
             // I would like to offer the raw values here, but the -1 just
             // makes this annoying. A Option<(u32, u32)> is also weird
-            let current: i32 = data.ciget(2, "witch current")?;
-            let target: i32 = data.ciget(3, "witch target")?;
+            let raw_current = data.i64(2)?;
+            let current: i32 = raw_current.try_into().map_err(|_| {
+                SFError::ParsingError("witch current", raw_current.to_string())
+            })?;
+            let raw_target = data.i64(3)?;
+            let target: i32 = raw_target.try_into().map_err(|_| {
+                SFError::ParsingError("witch target", raw_target.to_string())
+            })?;
             #[allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
             if current < 0 || target <= 0 {
                 self.progress = 100;
             } else {
                 let current = f64::from(current);
                 let target = f64::from(target);
+                // Deliberately unclamped, matching the runtime behaviour.
                 self.progress = ((current / target) * 100.0) as u32;
             }
         }
 
-        let e_count: u8 = data.ciget(4, "enchant count")?;
+        let raw_count = data.i64(4)?;
+        let e_count: u8 = raw_count.try_into().map_err(|_| {
+            SFError::ParsingError("enchant count", raw_count.to_string())
+        })?;
         for i in 0..e_count {
-            let iid = data.cget(6 + 3 * i as usize, "iid")? - 1;
+            let pos = 6 + 3 * usize::from(i);
+            data.ignore(pos - 1, "unused witch enchant value");
+            let iid = data.i64(pos)? - 1;
+            data.ignore(pos + 1, "unused witch enchant value");
             let key = match iid {
                 0 => continue,
                 10 => Enchantment::SwordOfVengeance,
@@ -578,6 +596,12 @@ impl Witch {
                 *self.enchantments.get_mut(key) = Some(EnchantmentIdent(val));
             }
         }
+        data.ignore(
+            5 + 3 * usize::from(e_count)..32,
+            "unused witch enchant slots",
+        );
+        data.ignore(32, "unused witch value");
+        data.ignore(36..data.len(), "extra witch values");
         Ok(())
     }
 }
@@ -590,6 +614,21 @@ pub struct Blacksmith {
     pub dismantle_left: u8,
     /// This seems to keep track of when you last dismantled. No idea why
     pub last_dismantled: Option<DateTime<Local>>,
+}
+
+impl Blacksmith {
+    pub(crate) fn update(
+        &mut self,
+        data: &Vals<'_>,
+        server_time: ServerTime,
+    ) -> Result<(), SFError> {
+        self.dismantle_left = soft_into(data.i64(0)?, "dismantles left", 0);
+        let raw_time = data.i64(1)?;
+        self.last_dismantled =
+            server_time.convert_to_local(raw_time, "bs time");
+        data.ignore(2..data.len(), "extra blacksmith values");
+        Ok(())
+    }
 }
 
 const PETS_PER_HABITAT: usize = 20;
@@ -817,9 +856,10 @@ pub struct PetOpponent {
 impl Pets {
     pub(crate) fn update(
         &mut self,
-        data: &[i64],
+        data: &Vals<'_>,
         server_time: ServerTime,
     ) -> Result<(), SFError> {
+        data.ignore(0..2, "unknown pet values");
         let mut pet_id = 0;
         for (element_idx, element) in [
             HabitatType::Shadow,
@@ -832,12 +872,16 @@ impl Pets {
         .enumerate()
         {
             let info = self.habitats.get_mut(element);
-            let explored = data.csiget(210 + element_idx, "pet exp", 20)?;
+            let explored =
+                soft_into(data.i64(210 + element_idx)?, "pet exp", 20);
             info.exploration = if explored == 20 {
                 HabitatExploration::Finished
             } else {
-                let next_lvl =
-                    data.csiget(238 + element_idx, "next exp pet lvl", 1_000)?;
+                let next_lvl = soft_into(
+                    data.i64(238 + element_idx)?,
+                    "next exp pet lvl",
+                    1_000,
+                );
                 HabitatExploration::Exploring {
                     fights_won: explored,
                     next_fight_lvl: next_lvl,
@@ -847,35 +891,57 @@ impl Pets {
                 pet_id += 1;
                 pet.id = pet_id;
                 pet.level =
-                    data.csiget((pet_id + 1) as usize, "pet level", 0)?;
-                pet.fruits_today =
-                    data.csiget((pet_id + 109) as usize, "pet fruits td", 0)?;
+                    soft_into(data.i64((pet_id + 1) as usize)?, "pet level", 0);
+                pet.fruits_today = soft_into(
+                    data.i64((pet_id + 109) as usize)?,
+                    "pet fruits td",
+                    0,
+                );
                 pet.element = element;
                 pet.can_be_found =
                     pet.level == 0 && explored as usize >= pet_pos;
             }
-            info.battled_opponent =
-                1 == data.cget(223 + element_idx, "element ff")?;
+            info.battled_opponent = data.i64(223 + element_idx)? == 1;
         }
+        // Next-fight levels are only meaningful for habitats that are still
+        // being explored. Ignore them all for finished habitats.
+        data.ignore(238..243, "unused next exploration levels");
 
-        self.total_collected = data.csiget(103, "total pets", 0)?;
-        self.opponent.id = data.csiget(231, "pet opponent id", 0)?;
+        data.ignore(102, "unused pet value");
+        self.total_collected = soft_into(data.i64(103)?, "total pets", 0);
+        data.ignore(104..110, "unused pet values");
+
+        self.opponent.id = soft_into(data.i64(231)?, "pet opponent id", 0);
+        let raw_next_free = data.i64(232)?;
         self.opponent.next_free_battle =
-            data.cstget(232, "next free pet fight", server_time)?;
-        self.rank = data.csiget(233, "pet rank", 0)?;
-        self.honor = data.csiget(234, "pet honor", 0)?;
-
-        self.opponent.pet_count = data.csiget(235, "pet enemy count", 0)?;
+            server_time.convert_to_local(raw_next_free, "next free pet fight");
+        self.rank = soft_into(data.i64(233)?, "pet rank", 0);
+        self.honor = soft_into(data.i64(234)?, "pet honor", 0);
+        self.opponent.pet_count =
+            soft_into(data.i64(235)?, "pet enemy count", 0);
         self.opponent.level_total =
-            data.csiget(236, "pet enemy lvl total", 0)?;
+            soft_into(data.i64(236)?, "pet enemy lvl total", 0);
+        let raw_reroll = data.i64(237)?;
         self.opponent.reroll_date =
-            data.cstget(237, "pet enemy reroll date", server_time)?;
+            server_time.convert_to_local(raw_reroll, "pet enemy reroll date");
+        data.ignore(215..223, "unused pet exploration values");
+        data.ignore(228..231, "unused pet opponent values");
+        data.ignore(243..250, "unused pet values");
 
-        update_enum_map(&mut self.atr_bonus, data.skip(250, "pet atr boni")?);
+        // The attribute bonus block always starts at 250. Missing trailing
+        // values leave the previously parsed values intact.
+        for (idx, bonus) in self.atr_bonus.as_mut_slice().iter_mut().enumerate()
+        {
+            let pos = 250 + idx;
+            if pos < data.len() {
+                *bonus = soft_into(data.i64(pos)?, "attribute val", 0);
+            }
+        }
+        data.ignore(255..data.len(), "extra pet values");
         Ok(())
     }
 
-    pub(crate) fn update_pet_stat(&mut self, data: &[i64]) {
+    pub(crate) fn update_pet_stat(&mut self, data: &Vals<'_>) {
         match PetStats::parse(data) {
             Ok(ps) => {
                 let idx = ps.id;
@@ -969,29 +1035,50 @@ impl HabitatType {
 }
 
 impl PetStats {
-    pub(crate) fn parse(data: &[i64]) -> Result<Self, SFError> {
-        let pet_id: u32 = data.csiget(0, "pet index", 0)?;
-        let mut s = Self {
-            id: pet_id as usize,
-            level: data.csiget(1, "pet lvl", 0)?,
-            armor: data.csiget(2, "pet armor", 0)?,
-            class: data.cfpuget(3, "pet class", |a| a)?,
-            min_damage: data.csiget(14, "min damage", 0)?,
-            max_damage: data.csiget(15, "max damage", 0)?,
+    pub(crate) fn parse(data: &Vals<'_>) -> Result<Self, SFError> {
+        let pet_id: usize = soft_into(data.i64(0)?, "pet index", 0);
+        let level = soft_into(data.i64(1)?, "pet lvl", 0);
+        let armor = soft_into(data.i64(2)?, "pet armor", 0);
+        let raw_class = data.i64(3)?;
+        let min_damage = soft_into(data.i64(14)?, "min damage", 0);
+        let max_damage = soft_into(data.i64(15)?, "max damage", 0);
+        let raw_element = data.i64(16)?;
 
-            element: match data.cget(16, "pet element")? {
-                0 => HabitatType::from_pet_id(i64::from(pet_id)).ok_or_else(
-                    || SFError::ParsingError("det pet typ", pet_id.to_string()),
-                )?,
-                x => HabitatType::from_typ_id(x).ok_or_else(|| {
-                    SFError::ParsingError("det pet typ", x.to_string())
-                })?,
-            },
-            ..Default::default()
+        let mut attributes = EnumMap::default();
+        for (idx, val) in attributes.as_mut_slice().iter_mut().enumerate() {
+            *val = soft_into(data.i64(4 + idx)?, "attribute val", 0);
+        }
+        let mut bonus_attributes = EnumMap::default();
+        for (idx, val) in bonus_attributes.as_mut_slice().iter_mut().enumerate()
+        {
+            *val = soft_into(data.i64(9 + idx)?, "attribute val", 0);
+        }
+        data.ignore(17..data.len(), "extra pet stat values");
+
+        let class = FromPrimitive::from_i64(raw_class).ok_or_else(|| {
+            SFError::ParsingError("pet class", raw_class.to_string())
+        })?;
+        let element = match raw_element {
+            0 => HabitatType::from_pet_id(i64::try_from(pet_id).unwrap_or(0))
+                .ok_or_else(|| {
+                SFError::ParsingError("det pet typ", pet_id.to_string())
+            })?,
+            x => HabitatType::from_typ_id(x).ok_or_else(|| {
+                SFError::ParsingError("det pet typ", x.to_string())
+            })?,
         };
-        update_enum_map(&mut s.attributes, data.skip(4, "pet attrs")?);
-        update_enum_map(&mut s.bonus_attributes, data.skip(9, "pet bonus")?);
-        Ok(s)
+
+        Ok(Self {
+            id: pet_id,
+            level,
+            armor,
+            class,
+            min_damage,
+            max_damage,
+            element,
+            attributes,
+            bonus_attributes,
+        })
     }
 }
 
@@ -1005,16 +1092,24 @@ pub struct Unlockable {
 }
 
 impl Unlockable {
-    pub(crate) fn parse(data: &[i64]) -> Result<Vec<Unlockable>, SFError> {
-        data.chunks_exact(2)
-            .filter(|chunk| chunk.first().copied().unwrap_or_default() != 0)
-            .map(|chunk| {
-                Ok(Unlockable {
-                    main_ident: chunk.cget(0, "unlockable ident")?,
-                    sub_ident: chunk.cget(1, "unlockable sub ident")?,
-                })
-            })
-            .collect()
+    pub(crate) fn parse(data: &Vals<'_>) -> Result<Vec<Unlockable>, SFError> {
+        let pair_count = data.len() / 2;
+        let mut unlockables = Vec::with_capacity(pair_count);
+        for pair in data.window(0..pair_count * 2).chunks(2) {
+            let main_ident = pair.i64(0)?;
+            let sub_ident = pair.i64(1)?;
+            if main_ident != 0 {
+                unlockables.push(Unlockable {
+                    main_ident,
+                    sub_ident,
+                });
+            }
+        }
+        data.ignore(
+            pair_count * 2..data.len(),
+            "odd trailing unlockable value",
+        );
+        Ok(unlockables)
     }
 }
 
@@ -1024,18 +1119,19 @@ impl Unlockable {
 pub struct Achievements(pub Vec<Achievement>);
 
 impl Achievements {
-    pub(crate) fn update(&mut self, data: &[i64]) -> Result<(), SFError> {
+    pub(crate) fn update(&mut self, data: &Vals<'_>) -> Result<(), SFError> {
         self.0.clear();
-        let total_count = data.len() / 2;
         if !data.len().is_multiple_of(2) {
             warn!("achievement data has the wrong length: {}", data.len());
+            data.ignore_all("achievement data has the wrong length");
             return Ok(());
         }
 
+        let total_count = data.len() / 2;
         for i in 0..total_count {
             self.0.push(Achievement {
-                achieved: data.cget(i, "achievement achieved")? == 1,
-                progress: data.cget(i + total_count, "achievement achieved")?,
+                achieved: data.i64(i)? == 1,
+                progress: data.i64(i + total_count)?,
             });
         }
         Ok(())
@@ -1075,7 +1171,9 @@ pub struct ScrapBook {
 impl ScrapBook {
     // 99% based on Hubert Lipińskis Code
     // https://github.com/HubertLipinski/sfgame-scrapbook-helper
-    pub(crate) fn parse(val: &str) -> Option<ScrapBook> {
+    pub(crate) fn parse(data: &Vals<'_>) -> Option<ScrapBook> {
+        let val = data.str(0).ok()?;
+        data.ignore(1..data.len(), "extra scrapbook values");
         let text = base64::Engine::decode(
             &base64::engine::general_purpose::URL_SAFE,
             val,
@@ -1692,5 +1790,400 @@ mod tests {
         hellevator.update_brackets(&data);
         data.assert_all_read();
         assert_eq!(hellevator.brackets, Vec::<u32>::new());
+    }
+
+    fn vals_with(fields: &[(usize, &str)], len: usize) -> Vec<String> {
+        let mut values = vec!["0".to_owned(); len];
+        for &(pos, value) in fields {
+            values[pos] = value.to_owned();
+        }
+        values
+    }
+
+    #[test]
+    fn witch_update_parses_full_data_enchants_and_extra_tail() {
+        let fields = [
+            (0, "ignored"),
+            (1, "ignored"),
+            (2, "50"),
+            (3, "100"),
+            (4, "2"),
+            (5, "ignored"),
+            (6, "11"),
+            (7, "ignored"),
+            (8, "ignored"),
+            (9, "31"),
+            (10, "ignored"),
+            (32, "ignored"),
+            (33, "0"),
+            (34, "1"),
+            (35, "12345"),
+            (36, "tail"),
+            (37, "tail"),
+        ];
+        let raw = vals_with(&fields, 38).join("/");
+        let data = Vals::from(raw.as_str());
+        let mut witch = Witch::default();
+        witch.update(&data).unwrap();
+        data.assert_all_read();
+
+        assert_eq!(witch.enchantment_price, 12_345);
+        assert_eq!(witch.required_item, Some(EquipmentSlot::Weapon));
+        assert!(!witch.cauldron_bubbling);
+        assert_eq!(witch.progress, 50);
+        assert_eq!(
+            witch.enchantments[Enchantment::SwordOfVengeance],
+            Some(EnchantmentIdent(NonZeroU8::new(1).unwrap()))
+        );
+        assert_eq!(
+            witch.enchantments[Enchantment::MariosBeard],
+            Some(EnchantmentIdent(NonZeroU8::new(2).unwrap()))
+        );
+    }
+
+    #[test]
+    fn witch_update_without_required_item_keeps_progress() {
+        let fields = [
+            (2, "malformed"),
+            (3, "malformed"),
+            (4, "0"),
+            (33, "1"),
+            (34, "99"),
+            (35, "7"),
+        ];
+        let raw = vals_with(&fields, 37).join("/");
+        let data = Vals::from(raw.as_str());
+        let mut witch = Witch {
+            cauldron_bubbling: false,
+            progress: 77,
+            ..Default::default()
+        };
+        witch.update(&data).unwrap();
+        data.assert_all_read();
+
+        assert_eq!(witch.required_item, None);
+        assert!(witch.cauldron_bubbling);
+        assert_eq!(witch.progress, 77);
+        assert_eq!(witch.enchantment_price, 7);
+    }
+
+    #[test]
+    fn witch_update_maps_all_enchant_ids_and_ignores_unknown() {
+        let fields = [
+            (4, "9"),
+            (6, "11"),
+            (9, "41"),
+            (12, "101"),
+            (15, "999"),
+            (18, "21"),
+            (21, "31"),
+            (24, "51"),
+            (27, "61"),
+            (30, "71"),
+            (33, "1"),
+            (35, "1"),
+        ];
+        let raw = vals_with(&fields, 37).join("/");
+        let data = Vals::from(raw.as_str());
+        let mut witch = Witch::default();
+        witch.update(&data).unwrap();
+        data.assert_all_read();
+
+        for (enchant, ident) in [
+            (Enchantment::SwordOfVengeance, 1),
+            (Enchantment::ManyFeetBoots, 2),
+            (Enchantment::RobberBaronRitual, 3),
+            // 21 maps to minus_one 20, which is intentionally unassigned.
+            (Enchantment::MariosBeard, 6),
+            (Enchantment::ShadowOfTheCowboy, 7),
+            (Enchantment::AdventurersArchaeologicalAura, 8),
+            (Enchantment::ThirstyWanderer, 9),
+        ] {
+            assert_eq!(
+                witch.enchantments[enchant],
+                Some(EnchantmentIdent(NonZeroU8::new(ident).unwrap())),
+                "wrong ident for {enchant:?}"
+            );
+        }
+        assert_eq!(
+            witch.enchantments[Enchantment::UnholyAcquisitiveness],
+            None
+        );
+        assert_eq!(
+            witch.enchantments[Enchantment::TheGraveRobbersPrayer],
+            None
+        );
+    }
+
+    #[test]
+    fn unlockable_parses_pairs_skips_zero_main_and_ignores_odd_tail() {
+        let data = Vals::from("1/2/0/7/8/9/tail");
+        let parsed = Unlockable::parse(&data).unwrap();
+        data.assert_all_read();
+        assert_eq!(
+            parsed,
+            vec![
+                Unlockable {
+                    main_ident: 1,
+                    sub_ident: 2
+                },
+                Unlockable {
+                    main_ident: 8,
+                    sub_ident: 9
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn achievements_update_handles_even_odd_and_malformed_data() {
+        let mut achievements = Achievements(vec![Achievement {
+            achieved: true,
+            progress: 99,
+        }]);
+        let data = Vals::from("1/0/10/20");
+        achievements.update(&data).unwrap();
+        data.assert_all_read();
+        assert_eq!(
+            achievements.0,
+            vec![
+                Achievement {
+                    achieved: true,
+                    progress: 10
+                },
+                Achievement {
+                    achieved: false,
+                    progress: 20
+                },
+            ]
+        );
+
+        let data = Vals::from("1/0/10");
+        achievements.update(&data).unwrap();
+        data.assert_all_read();
+        assert_eq!(achievements.0, Vec::new());
+
+        let data = Vals::from("1/0/bad/20");
+        assert!(achievements.update(&data).is_err());
+        data.ignore_all("malformed test data");
+    }
+
+    #[test]
+    fn scrapbook_parse_handles_valid_invalid_and_all_zero_data() {
+        let valid = Vals::from("gAA=/extra");
+        let book = ScrapBook::parse(&valid).unwrap();
+        valid.assert_all_read();
+        assert!(book.monster.contains(&1));
+
+        let invalid = Vals::from("!!!/extra");
+        assert!(ScrapBook::parse(&invalid).is_none());
+        invalid.assert_all_read();
+
+        let all_zero = Vals::from("AAAAAA==/extra");
+        assert!(ScrapBook::parse(&all_zero).is_none());
+        all_zero.assert_all_read();
+    }
+
+    #[test]
+    fn pets_update_parses_full_layout_and_ignores_exact_gaps() {
+        let fields = [
+            (2, "5"),
+            (4, "7"),
+            (103, "42"),
+            (110, "3"),
+            (210, "5"),
+            (211, "20"),
+            (223, "1"),
+            (231, "77"),
+            (232, "1700000000"),
+            (233, "12"),
+            (234, "34"),
+            (235, "5"),
+            (236, "678"),
+            (237, "1700000001"),
+            (238, "100"),
+            (250, "1"),
+            (251, "2"),
+            (252, "3"),
+            (253, "4"),
+            (254, "5"),
+            (255, "tail"),
+            (256, "tail"),
+        ];
+        let raw = vals_with(&fields, 257).join("/");
+        let data = Vals::from(raw.as_str());
+        let server_time = ServerTime::default();
+        let mut pets = Pets::default();
+        pets.update(&data, server_time).unwrap();
+        data.assert_all_read();
+
+        let shadow = &pets.habitats[HabitatType::Shadow];
+        assert_eq!(shadow.pets[0].id, 1);
+        assert_eq!(shadow.pets[0].level, 5);
+        assert_eq!(shadow.pets[0].fruits_today, 3);
+        assert_eq!(shadow.pets[2].level, 7);
+        assert!(!shadow.pets[0].can_be_found);
+        assert!(shadow.pets[1].can_be_found);
+        assert!(!shadow.pets[2].can_be_found);
+        assert!(shadow.battled_opponent);
+        assert!(matches!(
+            shadow.exploration,
+            HabitatExploration::Exploring {
+                fights_won: 5,
+                next_fight_lvl: 100
+            }
+        ));
+        assert!(matches!(
+            pets.habitats[HabitatType::Light].exploration,
+            HabitatExploration::Finished
+        ));
+
+        assert_eq!(pets.total_collected, 42);
+        assert_eq!(pets.rank, 12);
+        assert_eq!(pets.honor, 34);
+        assert_eq!(pets.opponent.id, 77);
+        assert_eq!(pets.opponent.pet_count, 5);
+        assert_eq!(pets.opponent.level_total, 678);
+        assert_eq!(
+            pets.opponent.next_free_battle,
+            Some(server_time.convert_to_local(1_700_000_000, "test").unwrap())
+        );
+        assert_eq!(
+            pets.opponent.reroll_date,
+            Some(server_time.convert_to_local(1_700_000_001, "test").unwrap())
+        );
+        assert_eq!(pets.atr_bonus[AttributeType::Strength], 1);
+        assert_eq!(pets.atr_bonus[AttributeType::Luck], 5);
+    }
+
+    #[test]
+    fn pets_update_finished_habitats_ignore_next_fight_levels() {
+        let fields = [
+            (210, "20"),
+            (211, "20"),
+            (212, "20"),
+            (213, "20"),
+            (214, "20"),
+            (238, "malformed"),
+            (239, "malformed"),
+            (240, "malformed"),
+            (241, "malformed"),
+            (242, "malformed"),
+        ];
+        let raw = vals_with(&fields, 255).join("/");
+        let data = Vals::from(raw.as_str());
+        let mut pets = Pets::default();
+        pets.update(&data, ServerTime::default()).unwrap();
+        data.assert_all_read();
+
+        for habitat in pets.habitats.values() {
+            assert!(matches!(
+                habitat.exploration,
+                HabitatExploration::Finished
+            ));
+        }
+    }
+
+    #[test]
+    fn pets_update_preserves_bonuses_without_trailing_values() {
+        let mut pets = Pets {
+            atr_bonus: EnumMap::from_array([9, 9, 9, 9, 9]),
+            ..Default::default()
+        };
+        let fields = [(250, "1"), (251, "2")];
+        let raw = vals_with(&fields, 252).join("/");
+        let data = Vals::from(raw.as_str());
+        pets.update(&data, ServerTime::default()).unwrap();
+        data.assert_all_read();
+
+        assert_eq!(pets.atr_bonus[AttributeType::Strength], 1);
+        assert_eq!(pets.atr_bonus[AttributeType::Dexterity], 2);
+        assert_eq!(pets.atr_bonus[AttributeType::Intelligence], 9);
+        assert_eq!(pets.atr_bonus[AttributeType::Constitution], 9);
+        assert_eq!(pets.atr_bonus[AttributeType::Luck], 9);
+
+        let mut no_bonuses = Pets {
+            atr_bonus: EnumMap::from_array([9, 9, 9, 9, 9]),
+            ..Default::default()
+        };
+        let raw = vals_with(&[], 250).join("/");
+        let data = Vals::from(raw.as_str());
+        no_bonuses.update(&data, ServerTime::default()).unwrap();
+        data.assert_all_read();
+        assert_eq!(no_bonuses.atr_bonus, EnumMap::from_array([9, 9, 9, 9, 9]));
+    }
+
+    #[test]
+    fn pet_stats_parse_reads_all_fields_and_ignores_tail() {
+        let data = Vals::from("5/10/20/2/1/2/3/4/5/6/7/8/9/10/11/12/3/tail");
+        let stats = PetStats::parse(&data).unwrap();
+        data.assert_all_read();
+
+        assert_eq!(stats.id, 5);
+        assert_eq!(stats.level, 10);
+        assert_eq!(stats.armor, 20);
+        assert_eq!(stats.class, Class::Scout);
+        assert_eq!(stats.min_damage, 11);
+        assert_eq!(stats.max_damage, 12);
+        assert_eq!(stats.element, HabitatType::Earth);
+        assert_eq!(stats.attributes, EnumMap::from_array([1, 2, 3, 4, 5]));
+        assert_eq!(
+            stats.bonus_attributes,
+            EnumMap::from_array([6, 7, 8, 9, 10])
+        );
+    }
+
+    #[test]
+    fn pet_stats_rejects_unknown_class_and_element() {
+        let raw = vals_with(&[(3, "999")], 18).join("/");
+        let data = Vals::from(raw.as_str());
+        let err = PetStats::parse(&data).unwrap_err();
+        data.assert_all_read();
+        assert!(matches!(
+            err,
+            SFError::ParsingError("pet class", ref value) if value == "999"
+        ));
+
+        let raw = vals_with(&[(16, "999")], 18).join("/");
+        let data = Vals::from(raw.as_str());
+        let err = PetStats::parse(&data).unwrap_err();
+        data.assert_all_read();
+        assert!(matches!(
+            err,
+            SFError::ParsingError("det pet typ", ref value) if value == "999"
+        ));
+
+        let raw = vals_with(&[(0, "0"), (16, "0")], 18).join("/");
+        let data = Vals::from(raw.as_str());
+        let err = PetStats::parse(&data).unwrap_err();
+        data.assert_all_read();
+        assert!(matches!(
+            err,
+            SFError::ParsingError("det pet typ", ref value) if value == "0"
+        ));
+    }
+
+    #[test]
+    fn blacksmith_update_parses_full_truncated_and_invalid_time() {
+        let server_time = ServerTime::default();
+        let mut blacksmith = Blacksmith::default();
+        let data = Vals::from("3/1700000000/tail/tail");
+        blacksmith.update(&data, server_time).unwrap();
+        data.assert_all_read();
+        assert_eq!(blacksmith.dismantle_left, 3);
+        assert_eq!(
+            blacksmith.last_dismantled,
+            Some(server_time.convert_to_local(1_700_000_000, "test").unwrap())
+        );
+
+        let data = Vals::from("5/0");
+        blacksmith.update(&data, server_time).unwrap();
+        data.assert_all_read();
+        assert_eq!(blacksmith.dismantle_left, 5);
+        assert_eq!(blacksmith.last_dismantled, None);
+
+        let data = Vals::from("5");
+        assert!(blacksmith.update(&data, server_time).is_err());
+        data.assert_all_read();
     }
 }

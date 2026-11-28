@@ -1,14 +1,13 @@
 use std::{
-    fmt::{Debug, Display, Write},
+    fmt::{Display, Write},
     str::FromStr,
 };
 
-use chrono::{DateTime, Local};
 use enum_map::EnumMap;
 use log::warn;
 use num_traits::FromPrimitive;
 
-use crate::{error::SFError, gamestate::ServerTime};
+use crate::error::SFError;
 
 pub const HASH_CONST: &str = "ahHoj2woo1eeChiech6ohphoB7Aithoh";
 pub const DEFAULT_CRYPTO_KEY: &str = "[_/$VV&*Qg&)r?~g";
@@ -261,15 +260,6 @@ impl<T: FromStr> CSGet<T> for [&str] {
     }
 }
 
-pub(crate) fn update_enum_map<B: Default + TryFrom<i64>, A: enum_map::Enum>(
-    map: &mut enum_map::EnumMap<A, B>,
-    vals: &[i64],
-) {
-    for (map_val, val) in map.as_mut_slice().iter_mut().zip(vals) {
-        *map_val = soft_into(*val, "attribute val", B::default());
-    }
-}
-
 /// This is a workaround for clippy index warnings for safe index ops. It
 /// also is more convenient in some cases to use these fundtions if you want
 /// to make sure something is &mut, or &
@@ -292,25 +282,6 @@ impl<K: enum_map::Enum, V> EnumMapGet<K, V> for EnumMap<K, V> {
     }
 }
 
-pub(crate) trait ArrSkip<T: Debug> {
-    /// Basically does the equivalent of [pos..], but bounds checked with
-    /// correct errors
-    fn skip(&self, pos: usize, name: &'static str) -> Result<&[T], SFError>;
-}
-
-impl<T: Debug> ArrSkip<T> for [T] {
-    fn skip(&self, pos: usize, name: &'static str) -> Result<&[T], SFError> {
-        if pos > self.len() {
-            return Err(SFError::TooShortResponse {
-                name,
-                pos,
-                array: format!("{self:?}"),
-            });
-        }
-        Ok(self.split_at(pos).1)
-    }
-}
-
 pub(crate) trait CFPGet<T: Into<i64> + Copy + std::fmt::Debug, R: FromPrimitive>
 {
     fn cfpget(
@@ -319,13 +290,6 @@ pub(crate) trait CFPGet<T: Into<i64> + Copy + std::fmt::Debug, R: FromPrimitive>
         name: &'static str,
         fun: fn(T) -> T,
     ) -> Result<Option<R>, SFError>;
-
-    fn cfpuget(
-        &self,
-        pos: usize,
-        name: &'static str,
-        fun: fn(T) -> T,
-    ) -> Result<R, SFError>;
 }
 
 impl<T: Into<i64> + Copy + std::fmt::Debug, R: FromPrimitive> CFPGet<T, R>
@@ -345,41 +309,6 @@ impl<T: Into<i64> + Copy + std::fmt::Debug, R: FromPrimitive> CFPGet<T, R>
             warn!("There might be a new {name} -> {t}");
         }
         Ok(res)
-    }
-
-    fn cfpuget(
-        &self,
-        pos: usize,
-        name: &'static str,
-        fun: fn(T) -> T,
-    ) -> Result<R, SFError> {
-        let raw = raw_cget(self, pos, name)?;
-        let raw = fun(raw);
-        let t: i64 = raw.into();
-        FromPrimitive::from_i64(t)
-            .ok_or_else(|| SFError::ParsingError(name, t.to_string()))
-    }
-}
-
-pub(crate) trait CSTGet<T: Copy + Debug + Into<i64>> {
-    fn cstget(
-        &self,
-        pos: usize,
-        name: &'static str,
-        server_time: ServerTime,
-    ) -> Result<Option<DateTime<Local>>, SFError>;
-}
-
-impl<T: Copy + Debug + Into<i64>> CSTGet<T> for [T] {
-    fn cstget(
-        &self,
-        pos: usize,
-        name: &'static str,
-        server_time: ServerTime,
-    ) -> Result<Option<DateTime<Local>>, SFError> {
-        let val = raw_cget(self, pos, name)?;
-        let val = val.into();
-        Ok(server_time.convert_to_local(val, name))
     }
 }
 

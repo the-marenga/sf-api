@@ -622,12 +622,12 @@ impl GameState {
                 }
             }
             "witch" => {
-                // old witch data without price
+                val.list().ignore_all("old witch data without price");
             }
             "witchshop" => {
                 self.witch
                     .get_or_insert_with(Default::default)
-                    .update(&val.into_list("witch")?)?;
+                    .update(&val.list())?;
             }
             "underworldupgradeprice" => {
                 self.underworld
@@ -635,8 +635,7 @@ impl GameState {
                     .update_underworld_unit_prices(&val.list());
             }
             "unlockfeature" => {
-                self.pending_unlocks =
-                    Unlockable::parse(&val.into_list("unlock")?)?;
+                self.pending_unlocks = Unlockable::parse(&val.list())?;
             }
             "dungeonprogresslight" => self
                 .dungeons
@@ -738,7 +737,7 @@ impl GameState {
                 self.hall_of_fames.players_total = val.into("player count")?;
             }
             "achievement" => {
-                self.achievements.update(&val.into_list("achievements")?)?;
+                self.achievements.update(&val.list())?;
             }
             "groupskillprice" => {
                 self.guild
@@ -761,10 +760,8 @@ impl GameState {
                 .get_or_insert_with(Default::default)
                 .update_description_embed(val.as_str()),
             "idle" => {
-                self.idle_game = IdleGame::parse_idle_game(
-                    &val.into_list("idle game")?,
-                    server_time,
-                );
+                self.idle_game =
+                    IdleGame::parse_idle_game(&val.list(), server_time);
             }
             "resources" => {
                 self.update_resources(&val.into_list("resources")?)?;
@@ -927,11 +924,9 @@ impl GameState {
                 }
             }
             "smith" => {
-                let data: Vec<i64> = val.into_list("smith")?;
-                let bs = self.blacksmith.get_or_insert_with(Default::default);
-
-                bs.dismantle_left = data.csiget(0, "dismantles left", 0)?;
-                bs.last_dismantled = data.cstget(1, "bs time", server_time)?;
+                self.blacksmith
+                    .get_or_insert_with(Default::default)
+                    .update(&val.list(), server_time)?;
             }
             "fortressGroupPrice" => {
                 self.fortress
@@ -1003,7 +998,7 @@ impl GameState {
                     .update_info(&val.list(), server_time);
             }
             "scrapbook" => {
-                self.character.scrapbook = ScrapBook::parse(val.as_str());
+                self.character.scrapbook = ScrapBook::parse(&val.list());
             }
             "dungeonfaces" | "shadowfaces" => {
                 val.list().ignore_all(
@@ -1033,13 +1028,12 @@ impl GameState {
             "ownpetsstats" => {
                 self.pets
                     .get_or_insert_with(Default::default)
-                    .update_pet_stat(&val.into_list("pet stats")?);
+                    .update_pet_stat(&val.list());
             }
             "ownpets" => {
-                let data = val.into_list("own pets")?;
                 self.pets
                     .get_or_insert_with(Default::default)
-                    .update(&data, server_time)?;
+                    .update(&val.list(), server_time)?;
             }
             "petsdefensetype" => {
                 let pet_id = val.into("pet def typ")?;
