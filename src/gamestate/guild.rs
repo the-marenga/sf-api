@@ -341,7 +341,6 @@ impl Guild {
         self.fightable_guilds.clear();
         if !data.len().is_multiple_of(SIZE) {
             warn!("Invalid fightable targets len");
-            data.ignore_all("invalid fightable target length");
             return Err(SFError::ParsingError(
                 "Fightable targets invalid length",
                 data.to_string(),
@@ -565,11 +564,10 @@ mod tests {
     }
 
     #[test]
-    fn invalid_fightable_target_lengths_are_consumed() {
+    fn invalid_fightable_target_lengths_are_rejected() {
         let data = Vals::from("5060/Alpha/emblemA");
         let mut guild = Guild::default();
         assert!(guild.update_fightable_targets(&data).is_err());
-        data.assert_all_read();
     }
 
     #[test]

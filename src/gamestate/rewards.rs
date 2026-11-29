@@ -51,69 +51,61 @@ impl WheelReward {
         data: &Vals<'_>,
         upgraded: bool,
     ) -> Result<WheelReward, SFError> {
-        let result = (|| {
-            let raw_typ = data.i64(0)?;
-            let mut amount = data.i64(1)?;
-            // NOTE: I have only tested upgraded and inferred not upgraded from
-            // that
-            let typ = match raw_typ {
-                0 => WheelRewardType::Mushrooms,
-                1 => {
-                    if upgraded {
-                        WheelRewardType::Arcane
-                    } else {
-                        WheelRewardType::Wood
-                    }
+        let raw_typ = data.i64(0)?;
+        let mut amount = data.i64(1)?;
+        // NOTE: I have only tested upgraded and inferred not upgraded from
+        // that
+        let typ = match raw_typ {
+            0 => WheelRewardType::Mushrooms,
+            1 => {
+                if upgraded {
+                    WheelRewardType::Arcane
+                } else {
+                    WheelRewardType::Wood
                 }
-                2 => WheelRewardType::ExperienceXL,
-                3 => {
-                    if upgraded {
-                        let res = WheelRewardType::PetItem(
-                            PetItem::parse(amount).ok_or_else(|| {
-                                SFError::ParsingError(
-                                    "pet wheel reward type",
-                                    amount.to_string(),
-                                )
-                            })?,
-                        );
-                        amount = 1;
-                        res
-                    } else {
-                        WheelRewardType::Stone
-                    }
-                }
-                4 => WheelRewardType::SilverXL,
-                5 => {
-                    // The amount does not seem to do anything.
-                    // 1 => equipment
-                    // 2 => potion
+            }
+            2 => WheelRewardType::ExperienceXL,
+            3 => {
+                if upgraded {
+                    let res = WheelRewardType::PetItem(
+                        PetItem::parse(amount).ok_or_else(|| {
+                            SFError::ParsingError(
+                                "pet wheel reward type",
+                                amount.to_string(),
+                            )
+                        })?,
+                    );
                     amount = 1;
-                    WheelRewardType::Item
+                    res
+                } else {
+                    WheelRewardType::Stone
                 }
-                6 => WheelRewardType::WoodXL,
-                7 => WheelRewardType::Experience,
-                8 => WheelRewardType::StoneXL,
-                9 => {
-                    if upgraded {
-                        WheelRewardType::Souls
-                    } else {
-                        WheelRewardType::Silver
-                    }
+            }
+            4 => WheelRewardType::SilverXL,
+            5 => {
+                // The amount does not seem to do anything.
+                // 1 => equipment
+                // 2 => potion
+                amount = 1;
+                WheelRewardType::Item
+            }
+            6 => WheelRewardType::WoodXL,
+            7 => WheelRewardType::Experience,
+            8 => WheelRewardType::StoneXL,
+            9 => {
+                if upgraded {
+                    WheelRewardType::Souls
+                } else {
+                    WheelRewardType::Silver
                 }
-                x => {
-                    warn!("unknown wheel reward type: {x}");
-                    WheelRewardType::Unknown
-                }
-            };
-            Ok(WheelReward { typ, amount })
-        })();
-
-        if result.is_err() {
-            data.ignore_all("invalid wheel reward");
-        } else {
-            data.ignore(2..data.len(), "extra wheel reward values");
-        }
-        result
+            }
+            x => {
+                warn!("unknown wheel reward type: {x}");
+                WheelRewardType::Unknown
+            }
+        };
+        data.ignore(2..data.len(), "extra wheel reward values");
+        Ok(WheelReward { typ, amount })
     }
 }
 
@@ -935,38 +927,30 @@ impl Reward {
 
 impl RewardChest {
     pub(crate) fn parse(data: &Vals<'_>) -> Result<RewardChest, SFError> {
-        let result = (|| {
-            let opened = data.i64_or(0, 0) != 0;
-            let required_points = data.u32(1)?;
-            let reward_count = data.usize(2)?;
-            let available = data.len().saturating_sub(3) / 2;
-            if reward_count > available {
-                return Err(SFError::ParsingError(
-                    "reward chest count",
-                    format!(
-                        "{reward_count} rewards declared, only {available} \
-                         available"
-                    ),
-                ));
-            }
-
-            let mut rewards = Vec::with_capacity(reward_count);
-            for pos in 0..reward_count {
-                let start = 3 + pos * 2;
-                rewards
-                    .push(Reward::parse_vals(&data.window(start..start + 2)));
-            }
-            Ok(RewardChest {
-                opened,
-                required_points,
-                rewards,
-            })
-        })();
-
-        if result.is_err() {
-            data.ignore_all("invalid reward chest");
+        let opened = data.i64_or(0, 0) != 0;
+        let required_points = data.u32(1)?;
+        let reward_count = data.usize(2)?;
+        let available = data.len().saturating_sub(3) / 2;
+        if reward_count > available {
+            return Err(SFError::ParsingError(
+                "reward chest count",
+                format!(
+                    "{reward_count} rewards declared, only {available} \
+                     available"
+                ),
+            ));
         }
-        result
+
+        let mut rewards = Vec::with_capacity(reward_count);
+        for pos in 0..reward_count {
+            let start = 3 + pos * 2;
+            rewards.push(Reward::parse_vals(&data.window(start..start + 2)));
+        }
+        Ok(RewardChest {
+            opened,
+            required_points,
+            rewards,
+        })
     }
 }
 
@@ -1000,13 +984,11 @@ pub enum Event {
 pub(crate) fn parse_rewards(vals: &Vals<'_>) -> [RewardChest; 3] {
     let mut start = 0;
     let chests = core::array::from_fn(|_| {
-        let result: Result<RewardChest, SFError> = (|| {
-            let chest = RewardChest::parse(&vals.window(start..vals.len()))?;
-            start += 3 + chest.rewards.len() * 2;
-            Ok(chest)
-        })();
-        match result {
-            Ok(chest) => chest,
+        match RewardChest::parse(&vals.window(start..vals.len())) {
+            Ok(chest) => {
+                start += 3 + chest.rewards.len() * 2;
+                chest
+            }
             Err(err) => {
                 warn!("Bad task rewards: {err}");
                 vals.ignore(
@@ -1079,12 +1061,10 @@ mod tests {
             SFError::ParsingError("pet wheel reward type", ref value)
                 if value == "999"
         ));
-        invalid.assert_all_read();
 
         for raw in ["", "1", "bad/2", "1/bad"] {
             let data = Vals::from(raw);
             assert!(WheelReward::parse(&data, false).is_err());
-            data.assert_all_read();
         }
     }
 
@@ -1381,12 +1361,10 @@ mod tests {
                 RewardChest::parse(&truncated),
                 Err(SFError::ParsingError("reward chest count", _))
             ));
-            truncated.assert_all_read();
         }
 
         let bad_header = Vals::from("0/not-points/0");
         assert!(RewardChest::parse(&bad_header).is_err());
-        bad_header.assert_all_read();
     }
 
     #[test]
