@@ -21,6 +21,8 @@
 pub mod command;
 /// Error and result types used across this crate.
 pub mod error;
+
+pub use error::{Result, SFError};
 /// Types representing the parsed game state (character, inventory, dungeons,
 /// etc.).
 pub mod gamestate;
