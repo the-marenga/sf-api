@@ -1302,6 +1302,15 @@ fn parse_scrapbook_item(item_idx: i64) -> Option<EquipmentIdent> {
             () => relative_pos / 5,
         } as u16;
 
+        // The slot table only stores the start of each section, so reserved
+        // gaps inherit the previous section's formula. For talismans and
+        // warrior weapons that reaches into the epic band and would collide
+        // with the real epics right after it. Drop those positions instead of
+        // letting them shadow the correct ident.
+        if !is_epic && model_id >= EPIC_MODEL_START {
+            return None;
+        }
+
         return Some(EquipmentIdent {
             class,
             typ,
@@ -1962,6 +1971,68 @@ mod tests {
         let all_zero = Vals::from("AAAAAA==/extra");
         assert!(ScrapBook::parse(&all_zero).is_none());
         all_zero.assert_all_read();
+    }
+
+    /// The reserved space after a talisman and a warrior weapon section used
+    /// to be mapped to model ids that the epic section right after it already
+    /// claimed. Those reserved positions are now dropped, while the epic ones
+    /// keep their ident.
+    #[test]
+    fn scrapbook_reserved_positions_do_not_hit_the_epic_band() {
+        // Talismans: reserved 1300..=1324, epic talismans start at 1325.
+        assert!(parse_scrapbook_item(1299).is_some());
+        assert!(parse_scrapbook_item(1300).is_none());
+        assert_eq!(
+            parse_scrapbook_item(1325).map(|i| (i.typ, i.model_id, i.color)),
+            Some((EquipmentSlot::Talisman, 50, 1))
+        );
+
+        // Warrior weapons: reserved 1610..=1664, epic weapons start at 1665.
+        assert!(parse_scrapbook_item(1609).is_some());
+        assert!(parse_scrapbook_item(1610).is_none());
+        assert_eq!(
+            parse_scrapbook_item(1665)
+                .map(|i| (i.typ, i.class, i.model_id, i.color)),
+            Some((EquipmentSlot::Weapon, Some(Class::Warrior), 50, 1))
+        );
+    }
+
+    /// Every scrapbook position must map to a unique ident; otherwise it is
+    /// ambiguous whether a player has collected a given item.
+    #[test]
+    fn scrapbook_positions_map_to_unique_idents() {
+        let mut seen = std::collections::HashMap::new();
+        let mut duplicates = Vec::new();
+
+        for index in 801..=4224 {
+            let Some(ident) = parse_scrapbook_item(index) else {
+                continue;
+            };
+            if let Some(previous) = seen.insert(ident, index) {
+                duplicates.push((previous, index, ident));
+            }
+        }
+
+        assert!(
+            duplicates.is_empty(),
+            "scrapbook positions parsed to the same ident: {duplicates:?}"
+        );
+    }
+
+    /// Scrapbook positions never claim ids from a band the mapping does not
+    /// model (the legendary band is not part of it yet).
+    #[test]
+    fn scrapbook_positions_stay_below_the_legendary_band() {
+        for index in 801..=4224 {
+            let Some(ident) = parse_scrapbook_item(index) else {
+                continue;
+            };
+            assert!(
+                ident.model_id < LEGENDARY_MODEL_START,
+                "position {index} parsed to legendary model {}",
+                ident.model_id
+            );
+        }
     }
 
     #[test]
