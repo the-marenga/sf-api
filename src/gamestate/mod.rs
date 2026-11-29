@@ -185,8 +185,10 @@ impl Shop {
         data: &Vals<'_>,
         typ: ShopType,
     ) -> Result<Shop, SFError> {
-        let mut shop = Shop::default();
-        shop.typ = typ;
+        let mut shop = Shop {
+            typ,
+            ..Default::default()
+        };
         for (chunk, item) in data.chunks(ITEM_PARSE_LEN).zip(&mut shop.items) {
             let Some(p_item) = Item::parse(&chunk)? else {
                 return Err(SFError::ParsingError(

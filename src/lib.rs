@@ -7,15 +7,13 @@
     clippy::print_stderr,
     missing_debug_implementations,
     clippy::pedantic,
+    unreachable_pub,
     // missing_docs
 )]
 #![allow(
-    clippy::redundant_closure_for_method_calls,
-    clippy::wildcard_imports,
+    clippy::module_name_repetitions,
     clippy::too_many_lines,
-    clippy::field_reassign_with_default,
-    clippy::match_bool,
-    clippy::chunks_exact_to_as_chunks
+    clippy::wildcard_imports
 )]
 #![deny(unsafe_code)]
 

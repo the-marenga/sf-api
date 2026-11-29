@@ -86,7 +86,9 @@ impl UpgradeableFighter {
     /// Removes the potion at the provided slot and returns the old potion, if
     /// any
     pub fn remove_potion(&mut self, slot: usize) -> Option<Potion> {
-        self.active_potions.get_mut(slot).and_then(|a| a.take())
+        self.active_potions
+            .get_mut(slot)
+            .and_then(std::option::Option::take)
     }
 
     /// Equip the provided item.
