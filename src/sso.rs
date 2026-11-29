@@ -3,7 +3,7 @@ use std::{
     sync::Arc,
 };
 
-use chrono::{Local, NaiveDateTime};
+use chrono::{NaiveDateTime, Utc};
 use reqwest::{Client, header::*};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -334,19 +334,67 @@ async fn send_api_request(
     Ok(data)
 }
 
+/// Detailed information about a Shakes & Fidget game server.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ServerInfo {
+    /// The unique numeric ID of the server.
+    pub id: i32,
+    /// The canonical URL of this server.
+    pub url: Url,
+    /// The country or region code for this server (e.g. "de", "en", "int").
+    pub country_code: String,
+    /// The target server URL if this server was merged into another server.
+    pub merged_into: Option<Url>,
+    /// The date and time when the merge takes effect.
+    pub merge_date_time: Option<NaiveDateTime>,
+}
+
+impl ServerInfo {
+    /// Returns whether this server has been merged into another server.
+    ///
+    /// A server is considered merged if a merge target URL is set and the
+    /// merge date and time (if specified) has already passed.
+    #[must_use]
+    pub fn is_merged(&self) -> bool {
+        self.merged_into.is_some()
+            && self
+                .merge_date_time
+                .is_none_or(|mdt| Utc::now().naive_utc() > mdt)
+    }
+
+    fn active_url(&self) -> Url {
+        if self.is_merged() {
+            self.merged_into.clone().unwrap_or_else(|| self.url.clone())
+        } else {
+            self.url.clone()
+        }
+    }
+}
+
+/// A lookup table mapping numeric server IDs to their [`ServerInfo`].
 #[derive(Debug, Clone)]
-/// A lookup table mapping numeric server IDs to their respective
-/// `ServerInfo`.
-pub struct ServerLookup(HashMap<i32, Url>);
+pub struct ServerLookup(HashMap<i32, ServerInfo>);
 
 impl ServerLookup {
-    /// Fetches the current mapping of numeric server ids to their URLs.
+    /// Fetches the current mapping of numeric server ids to their server info.
     ///
     /// # Errors
-    /// Returns `ConnectionError`, if the server could not be reached, ro
-    /// `ParsingError`, if the list could not be parsed
+    /// Returns `ConnectionError`, if the server could not be reached, or
+    /// `ParsingError`, if the list could not be parsed.
     pub async fn fetch() -> Result<ServerLookup, SFError> {
         Self::fetch_with_client(&reqwest::Client::new()).await
+    }
+
+    /// Fetches the current mapping using the provided connection options.
+    ///
+    /// # Errors
+    /// Returns `ConnectionError` if client initialization fails or the server
+    /// could not be reached, or `ParsingError` if the response is malformed.
+    pub async fn fetch_with_options(
+        options: &ConnectionOptions,
+    ) -> Result<ServerLookup, SFError> {
+        let client = reqwest_client(options).ok_or(SFError::ConnectionError)?;
+        Self::fetch_with_client(&client).await
     }
 
     /// Fetches the current mapping of server ids to server URLs.
@@ -363,13 +411,13 @@ impl ServerLookup {
             .await
             .map_err(|_| SFError::ConnectionError)?;
 
-        #[derive(Debug, Deserialize, Serialize)]
+        #[derive(Debug, Deserialize)]
         struct ServerResp {
-            servers: Vec<ServerInfo>,
+            servers: Vec<RawServerInfo>,
         }
 
-        #[derive(Debug, Deserialize, Serialize)]
-        struct ServerInfo {
+        #[derive(Debug, Deserialize)]
+        struct RawServerInfo {
             #[serde(rename = "i")]
             id: i32,
             #[serde(rename = "d")]
@@ -390,25 +438,30 @@ impl ServerLookup {
             ))
         })?;
 
-        let servers: HashMap<i32, Url> = resp
+        let servers: HashMap<i32, ServerInfo> = resp
             .servers
             .into_iter()
             .filter_map(|s| {
-                let mut server_url = s.url;
-                if let Some(merged_url) = s.merged_into {
-                    if let Some(mdt) = s.merge_date_time.and_then(|a| {
-                        NaiveDateTime::parse_from_str(&a, "%Y-%m-%d %H:%M:%S")
+                let url: Url = format!("https://{}", s.url).parse().ok()?;
+                let merged_into = s
+                    .merged_into
+                    .as_deref()
+                    .filter(|u| !u.trim().is_empty())
+                    .and_then(|u| format!("https://{u}").parse().ok());
+                let merge_date_time =
+                    s.merge_date_time.as_deref().and_then(|dt| {
+                        NaiveDateTime::parse_from_str(dt, "%Y-%m-%d %H:%M:%S")
                             .ok()
-                    }) {
-                        if Local::now().naive_utc() > mdt {
-                            server_url = merged_url;
-                        }
-                    } else {
-                        server_url = merged_url;
-                    }
-                }
+                    });
 
-                Some((s.id, format!("https://{server_url}").parse().ok()?))
+                let info = ServerInfo {
+                    id: s.id,
+                    url,
+                    country_code: s.country_code,
+                    merged_into,
+                    merge_date_time,
+                };
+                Some((s.id, info))
             })
             .collect();
         if servers.is_empty() {
@@ -421,22 +474,71 @@ impl ServerLookup {
         Ok(ServerLookup(servers))
     }
 
-    /// Gets the mapping of a server id to a URL
+    /// Gets the active URL of a server, resolving merges.
     ///
     /// # Errors
-    /// Reutns `InvalidRequest` if there was no server with this id
+    /// Returns `InvalidRequest` if there was no server with this id.
     pub fn get(&self, server_id: i32) -> Result<Url, SFError> {
         self.0
             .get(&server_id)
-            .cloned()
+            .map(ServerInfo::active_url)
             .ok_or(SFError::InvalidRequest("There is no server with this id"))
     }
 
-    /// Returns a set of all the servers, that are currently active, so no
-    /// merged, or not yet available servers
+    /// Gets the full server info for the given server ID.
+    #[must_use]
+    pub fn get_info(&self, server_id: i32) -> Option<&ServerInfo> {
+        self.0.get(&server_id)
+    }
+
+    /// Looks up a server by its URL (exact URL or matching host).
+    #[must_use]
+    pub fn get_by_url(&self, url: &Url) -> Option<&ServerInfo> {
+        self.0.values().find(|s| {
+            s.url == *url
+                || (s.url.host_str().is_some()
+                    && s.url.host_str() == url.host_str())
+        })
+    }
+
+    /// Looks up a server ID by its URL.
+    #[must_use]
+    pub fn get_id(&self, url: &Url) -> Option<i32> {
+        self.get_by_url(url).map(|s| s.id)
+    }
+
+    /// Returns the number of servers in this lookup table.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    /// Returns whether this lookup table is empty.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// Checks if a server with the specified ID exists in this lookup table.
+    #[must_use]
+    pub fn contains(&self, server_id: i32) -> bool {
+        self.0.contains_key(&server_id)
+    }
+
+    /// Returns an iterator over all `(&server_id, &ServerInfo)` entries.
+    pub fn iter(&self) -> impl Iterator<Item = (&i32, &ServerInfo)> {
+        self.0.iter()
+    }
+
+    /// Returns an iterator over all [`ServerInfo`] values.
+    pub fn servers(&self) -> impl Iterator<Item = &ServerInfo> {
+        self.0.values()
+    }
+
+    /// Returns a set of all active server URLs (merges resolved).
     #[must_use]
     pub fn all(&self) -> HashSet<Url> {
-        self.0.iter().map(|a| a.1.clone()).collect()
+        self.0.values().map(ServerInfo::active_url).collect()
     }
 }
 
@@ -607,5 +709,94 @@ impl SSOAuth {
             auth_id,
             provider,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
+
+    use super::*;
+
+    fn info(
+        id: i32,
+        host: &str,
+        merged: Option<&str>,
+        when: Option<&str>,
+    ) -> ServerInfo {
+        ServerInfo {
+            id,
+            url: Url::parse(&format!("https://{host}")).unwrap(),
+            country_code: "de".to_string(),
+            merged_into: merged
+                .map(|u| Url::parse(&format!("https://{u}")).unwrap()),
+            merge_date_time: when.and_then(|dt| {
+                NaiveDateTime::parse_from_str(dt, "%Y-%m-%d %H:%M:%S").ok()
+            }),
+        }
+    }
+
+    #[test]
+    fn server_info_merged_state() {
+        assert!(!info(1, "s1.sfgame.de", None, None).is_merged());
+        assert!(
+            info(
+                2,
+                "s2.sfgame.de",
+                Some("f1.sfgame.net"),
+                Some("2020-01-01 00:00:00")
+            )
+            .is_merged()
+        );
+        assert!(
+            !info(
+                3,
+                "s3.sfgame.de",
+                Some("f1.sfgame.net"),
+                Some("2099-01-01 00:00:00")
+            )
+            .is_merged()
+        );
+        assert!(
+            info(4, "s4.sfgame.de", Some("f1.sfgame.net"), None).is_merged()
+        );
+    }
+
+    #[test]
+    fn server_lookup_queries_and_reverse_lookup() {
+        let mut map = HashMap::new();
+        let active = info(1, "s1.sfgame.de", None, None);
+        let merged = info(
+            2,
+            "s2.sfgame.de",
+            Some("f1.sfgame.net"),
+            Some("2020-01-01 00:00:00"),
+        );
+        map.insert(1, active.clone());
+        map.insert(2, merged.clone());
+        let lookup = ServerLookup(map);
+
+        assert_eq!(lookup.len(), 2);
+        assert!(!lookup.is_empty());
+        assert!(lookup.contains(1));
+        assert!(!lookup.contains(999));
+        assert_eq!(lookup.iter().count(), 2);
+        assert_eq!(lookup.servers().count(), 2);
+
+        assert_eq!(lookup.get_info(1), Some(&active));
+        assert!(lookup.get_info(999).is_none());
+        // Old API still resolves merges to the active URL.
+        assert_eq!(lookup.get(2).unwrap().as_str(), "https://f1.sfgame.net/");
+        assert!(lookup.get(999).is_err());
+        assert_eq!(lookup.all().len(), 2);
+
+        let url = Url::parse("https://s1.sfgame.de").unwrap();
+        assert_eq!(lookup.get_by_url(&url), Some(&active));
+        assert_eq!(lookup.get_id(&url), Some(1));
+        assert!(
+            lookup
+                .get_by_url(&Url::parse("https://unknown.sfgame.net").unwrap())
+                .is_none()
+        );
     }
 }
