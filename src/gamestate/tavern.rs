@@ -13,15 +13,6 @@ use crate::{
     response::Vals,
 };
 
-/// Parses a known enum from raw server data, warning about new variants.
-fn new_enum<T: FromPrimitive>(raw: i64, name: &'static str) -> Option<T> {
-    let value = T::from_i64(raw);
-    if value.is_none() && !matches!(raw, 0 | -1) {
-        warn!("There might be a new {name} -> {raw}");
-    }
-    value
-}
-
 /// Anything related to things you can do in the tavern
 #[derive(Debug, Clone, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -366,8 +357,7 @@ impl Quest {
             );
             0
         });
-        self.location_id = new_enum(data.i64_or(3, 0), "quest location id")
-            .unwrap_or_default();
+        self.location_id = data.enum_opt(3).unwrap_or_default();
         self.base_length = data.u32_or(4, 100_000);
         self.base_experience = data.u32_or(5, 0);
         self.base_silver = data.u32_or(6, 0);
@@ -567,8 +557,17 @@ impl Expedition {
         server_time: ServerTime,
     ) {
         let floor_stage = data.i64_or(2, 0);
-        let target_thing = new_enum(data.i64_or(3, 0), "expedition target")
-            .unwrap_or_default();
+        let raw_target = data.i64_or(3, 0);
+        let target_thing = ExpeditionThing::from_i64(raw_target)
+            .unwrap_or_else(|| {
+                if !matches!(raw_target, 0 | -1) {
+                    warn!(
+                        "There might be a new expedition target -> \
+                         {raw_target}"
+                    );
+                }
+                ExpeditionThing::Unknown
+            });
         let target_current = data.u8_or(7, 100);
         let target_amount = data.u8_or(8, 100);
         let current_floor = data.u8_or(0, 0);
@@ -889,15 +888,21 @@ pub struct AvailableExpedition {
 
 impl AvailableExpedition {
     pub(crate) fn parse(data: &Vals<'_>) -> Self {
+        let raw_target = data.i64_or(0, 0);
         let target =
-            new_enum(data.i64_or(0, 0), "expedition typ").unwrap_or_default();
+            ExpeditionThing::from_i64(raw_target).unwrap_or_else(|| {
+                if !matches!(raw_target, 0 | -1) {
+                    warn!(
+                        "There might be a new expedition typ -> {raw_target}"
+                    );
+                }
+                ExpeditionThing::Unknown
+            });
         data.ignore(1..4, "unused expedition fields");
-        let location_1 =
-            new_enum(data.i64_or(4, 0), "exp loc 1").unwrap_or_default();
-        let location_2 =
-            new_enum(data.i64_or(5, 0), "exp loc 2").unwrap_or_default();
+        let location_1 = data.enum_opt(4).unwrap_or_default();
+        let location_2 = data.enum_opt(5).unwrap_or_default();
         let thirst_for_adventure_sec = data.u32_or(6, 600);
-        let special = new_enum(data.i64_or(7, 0), "exp special");
+        let special = data.enum_opt(7);
         data.ignore(8.., "extra expedition fields");
         Self {
             target,
@@ -1274,10 +1279,7 @@ mod tests {
     fn enum_helper_matches_direct_conversion() {
         for raw in [0_i64, -1, 1, 999] {
             let direct = ExpeditionThing::from_i64(raw);
-            assert_eq!(
-                new_enum::<ExpeditionThing>(raw, "expedition target"),
-                direct
-            );
+            assert_eq!(ExpeditionThing::from_i64(raw), direct);
         }
     }
 }

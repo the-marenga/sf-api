@@ -10,18 +10,6 @@ use strum::EnumIter;
 use super::*;
 use crate::{PlayerId, gamestate::items::*};
 
-fn parse_enum_opt<T: FromPrimitive>(raw: i64, name: &str) -> Option<T> {
-    let value = T::from_i64(raw);
-    if value.is_none() && !matches!(raw, 0 | -1) {
-        warn!("There might be a new {name} -> {raw}");
-    }
-    value
-}
-
-fn parse_enum_or<T: FromPrimitive + Default>(raw: i64, name: &str) -> T {
-    parse_enum_opt(raw, name).unwrap_or_default()
-}
-
 /// Information about the Hellevator event on the server. If it is active, you
 /// can get more detailed info via `active()`
 #[derive(Debug, Default, Clone)]
@@ -167,7 +155,7 @@ impl HellevatorMonster {
         };
 
         let level = data.u32_or(1, 0);
-        let typ = parse_enum_or(data.i64_or(2, 0), "h monster typ");
+        let typ = data.enum_opt(2).unwrap_or_default();
         data.ignore(3..data.len(), "extra monster values");
         Some(Self { id, level, typ })
     }
@@ -180,7 +168,7 @@ impl HellevatorTreatBonus {
             return None;
         }
 
-        let typ = parse_enum_or(data.i64_or(0, 0), "hellevator treat bonus");
+        let typ = data.enum_opt(0).unwrap_or_default();
         let amount = data.u32_or(1, 0);
         data.ignore(2..data.len(), "extra treat bonus values");
         Some(Self { typ, amount })
@@ -369,8 +357,7 @@ impl Hellevator {
         self.own_best_floor = data.u32_or(7, 0);
 
         for (pos, shop_item) in self.shop_items.iter_mut().enumerate() {
-            shop_item.typ =
-                parse_enum_or(data.i64_or(8 + pos, 0), "hellevator shop treat");
+            shop_item.typ = data.enum_opt(8 + pos).unwrap_or_default();
             shop_item.is_special = data.i64_or(11 + pos, 0) > 0;
             shop_item.price = data.u32_or(14 + pos, u32::MAX);
             shop_item.duration = data.u32_or(17 + pos, 0);
