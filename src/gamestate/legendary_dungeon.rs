@@ -404,7 +404,7 @@ pub enum LegendaryDungeonStatus<'a> {
     },
     /// The dungeon is in a state, that has not been anticipated. Your best bet
     /// is to send a `LegendaryDungeonInteract` with a value of:
-    /// [0,20,40,50,51,60,70] If you get this status, please report it
+    /// \[0,20,40,50,51,60,70] If you get this status, please report it
     Unknown,
 }
 

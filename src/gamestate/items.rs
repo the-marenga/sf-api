@@ -876,7 +876,7 @@ pub enum Enchantment {
     SwordOfVengeance = 11,
     /// Finds more mushrooms
     MariosBeard = 31,
-    /// Shortens travel time
+    /// Finds more metal
     ManyFeetBoots = 41,
     /// Increased reaction score in combat
     ShadowOfTheCowboy = 51,
@@ -888,7 +888,7 @@ pub enum Enchantment {
     UnholyAcquisitiveness = 81,
     /// Find extra gold on expeditions
     TheGraveRobbersPrayer = 91,
-    /// Increase the chance of loot against other players
+    /// Find more arcane splinters
     RobberBaronRitual = 101,
 }
 
