@@ -942,21 +942,33 @@ impl HallOfFameHellevator {
 }
 #[derive(Debug, Default, Clone, FromPrimitive, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// How the player relates to another player.
 pub enum Relationship {
     #[default]
+    /// The player is ignored.
     Ignored = -1,
+    /// No special relationship.
     Normal = 0,
+    /// The player is a friend.
     Friend = 1,
 }
 #[derive(Debug, Clone, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// A member of another guild, as returned by a guild lookup.
 pub struct OtherGuildMember {
+    /// The name of the member.
     pub name: String,
+    /// The member's instructor upgrade level.
     pub instructor_lvl: u16,
+    /// The member's treasure upgrade level.
     pub treasure_lvl: u16,
+    /// The member's rank in the guild.
     pub rank: GuildRank,
+    /// The member's level.
     pub level: u16,
+    /// The level of the member's pet.
     pub pet_lvl: u16,
+    /// When the member was last active.
     pub last_active: Option<DateTime<Local>>,
 }
 

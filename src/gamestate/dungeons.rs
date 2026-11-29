@@ -55,6 +55,7 @@ pub struct Dungeons {
     /// All the shadow dungeons. Notably twister & cont. loop of idols is also
     /// in here
     pub shadow: EnumMap<ShadowDungeon, DungeonProgress>,
+    /// The personal demon portal.
     pub portal: Option<Portal>,
     /// The companions unlocked from unlocking the tower. Note that the tower
     /// info itself is just handled as a normal light dungeon
@@ -125,6 +126,8 @@ pub enum Dungeon {
 impl Dungeon {
     #[must_use]
     #[allow(clippy::match_same_arms)]
+    /// Returns whether this dungeon is fought with companions (Tower and
+    /// non-Twister shadow dungeons).
     pub fn is_with_companions(self) -> bool {
         match self {
             Dungeon::Light(LightDungeon::Tower) => true,
@@ -511,6 +514,8 @@ impl Companion {
 }
 
 #[cfg(feature = "simulation")]
+/// Returns the static monster information for the current enemy in the given
+/// dungeon at the specified progress.
 pub fn get_dungeon_monster(
     dungeon: impl Into<Dungeon>,
     progress: DungeonProgress,

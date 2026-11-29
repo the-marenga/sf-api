@@ -121,7 +121,10 @@ pub struct HallOfFames {
     /// A list of hall of fame pet players fetched during the last command
     pub pets: Vec<HallOfFamePets>,
 
+    /// The amount of players in the Hellevator ranking on this server, if
+    /// queried
     pub hellevator_total: Option<u32>,
+    /// A list of Hellevator rankings fetched during the last command
     pub hellevator: Vec<HallOfFameHellevator>,
 
     /// The amount of players with underworlds on this server. Will only be set
@@ -133,9 +136,13 @@ pub struct HallOfFames {
 
 #[derive(Debug, Clone, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// A Hellevator Hall of Fame ranking entry
 pub struct HallOfFameHellevator {
+    /// The rank in the Hellevator Hall of Fame
     pub rank: usize,
+    /// The player's name
     pub name: String,
+    /// The amount of tokens collected
     pub tokens: u64,
 }
 

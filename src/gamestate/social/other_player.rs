@@ -65,10 +65,14 @@ pub struct OtherPlayer {
     /// The equipment this player is currently wearing
     pub equipment: Equipment,
 
+    /// The current experience points of the player
     pub experience: u64,
+    /// The experience required to reach the next level
     pub next_level_xp: u64,
 
+    /// The amount of honor this player has
     pub honor: u32,
+    /// The rank of this player in the Hall of Fame
     pub rank: u32,
     /// The hp bonus in percent this player has from the personal demon portal
     pub portal_hp_bonus: u32,
@@ -107,6 +111,7 @@ pub struct OtherPlayer {
 
 #[derive(Debug, Default, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// Information about another player's fortress
 pub struct OtherFortress {
     /// The total amount of upgrades this player has for their fortress
     pub upgrade_count: u32,

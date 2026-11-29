@@ -95,7 +95,10 @@ pub enum FightExtra {
         mages_defeated: u32,
     },
     /// Underworld lure — souls pillaged from another player
-    UnderworldLure { souls: i64 },
+    UnderworldLure {
+        /// The number of souls wagered on the lure.
+        souls: i64,
+    },
 }
 
 impl Fight {
@@ -418,8 +421,11 @@ pub enum FightOutcome {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Minion {
     #[default]
+    /// A skeleton
     Skeleton,
+    /// A hound
     Hound,
+    /// A golem
     Golem,
 }
 

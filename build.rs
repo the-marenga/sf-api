@@ -1,3 +1,5 @@
+//! Build script that generates static dungeon and pet monster data from the
+//! bundled JSON files.
 use std::{collections::HashMap, env, fs, path::Path};
 
 fn main() {

@@ -6,8 +6,11 @@ use crate::{
 };
 
 #[derive(Debug, Clone, Copy, Default)]
+/// A range representing minimum and maximum damage values.
 pub struct DamageRange {
+    /// The minimum damage value.
     pub min: f64,
+    /// The maximum damage value.
     pub max: f64,
 }
 

@@ -25,6 +25,7 @@ enum SSOAuthData {
 }
 
 #[derive(Debug)]
+/// A logged-in Shakes & Fidget SSO (Single Sign-On) account.
 pub struct SFAccount {
     pub(super) username: String,
     auth: SSOAuthData,
@@ -34,6 +35,8 @@ pub struct SFAccount {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+/// Holds the active session credentials (UUID and bearer token) for an SSO
+/// account.
 pub struct AccountSession {
     pub(super) uuid: String,
     pub(super) bearer_token: String,
@@ -51,6 +54,7 @@ enum APIRequest {
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
+/// Information about a character associated with an SSO account.
 pub struct SSOCharacter {
     pub(super) id: String,
     pub(super) name: String,
@@ -325,6 +329,8 @@ async fn send_api_request(
 }
 
 #[derive(Debug, Clone)]
+/// A lookup table mapping numeric server IDs to their respective
+/// `ServerInfo`.
 pub struct ServerLookup(HashMap<i32, Url>);
 
 impl ServerLookup {
@@ -422,8 +428,11 @@ impl ServerLookup {
 }
 
 #[derive(Debug)]
+/// The outcome of an SSO login check attempt.
 pub enum AuthResponse {
+    /// Authentication succeeded, returning the authenticated account.
     Success(SFAccount),
+    /// Authentication is still pending or not yet complete.
     NoAuth(SSOAuth),
 }
 
@@ -432,6 +441,7 @@ fn val_to_string(val: &Value) -> Option<String> {
 }
 
 #[derive(Debug)]
+/// An in-progress SSO authentication session with a third-party provider.
 pub struct SSOAuth {
     client: Client,
     options: ConnectionOptions,
@@ -441,8 +451,11 @@ pub struct SSOAuth {
 }
 
 #[derive(Debug, Clone, Copy, Hash, PartialEq, Eq)]
+/// Supported third-party SSO authentication providers.
 pub enum SSOProvider {
+    /// Google account authentication.
     Google,
+    /// Steam account authentication.
     Steam,
 }
 

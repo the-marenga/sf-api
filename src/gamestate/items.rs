@@ -21,6 +21,7 @@ use crate::{
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Inventory {
+    /// All item slots in the backpack.
     pub backpack: Vec<Option<Item>>,
 }
 
@@ -55,6 +56,10 @@ impl Inventory {
     // If the backback if empty for unknown reasons, or is shorter than 5
     // elements, both slices will be empty
     #[must_use]
+    /// Splits the backpack, as if it was the old bag/fortress chest layout.
+    /// The first slice will be the bag, the second the fortress chest.
+    /// If the backpack is empty or has fewer than 5 elements, both slices will
+    /// be empty.
     pub fn as_split(&self) -> (&[Option<Item>], &[Option<Item>]) {
         if self.backpack.len() < 5 {
             return (&[], &[]);
@@ -67,6 +72,10 @@ impl Inventory {
     // If the backback if empty for unknown reasons, or is shorter than 5
     // elements, both slices will be emptys
     #[must_use]
+    /// Splits the backpack mutably, as if it was the old bag/fortress chest
+    /// layout. The first slice will be the bag, the second the fortress
+    /// chest. If the backpack is empty or has fewer than 5 elements, both
+    /// slices will be empty.
     pub fn as_split_mut(
         &mut self,
     ) -> (&mut [Option<Item>], &mut [Option<Item>]) {
@@ -90,6 +99,7 @@ impl Inventory {
     }
 
     #[must_use]
+    /// Returns the number of empty slots in the backpack.
     pub fn count_free_slots(&self) -> usize {
         self.backpack.iter().filter(|slot| slot.is_none()).count()
     }
@@ -134,8 +144,11 @@ pub enum PlayerItemPlace {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// The position of an item across any item storage location.
 pub struct ItemPosition {
+    /// The place where the item is stored.
     pub place: ItemPlace,
+    /// The 0-based position of the item within that place.
     pub position: usize,
 }
 
@@ -405,6 +418,7 @@ pub struct Item {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// Identification data for an item used when sending commands to the server.
 pub struct ItemCommandIdent {
     typ: u8,
     full_model_id: u32,
@@ -423,8 +437,12 @@ impl std::fmt::Display for ItemCommandIdent {
 }
 
 #[derive(Debug, Clone, Copy)]
+/// The payment in resources received when dismantling or upgrading an item at
+/// the blacksmith.
 pub struct BlacksmithPayment {
+    /// The amount of metal.
     pub metal: u64,
+    /// The amount of arcane splinters.
     pub arcane: u64,
 }
 
@@ -894,6 +912,7 @@ pub enum Enchantment {
 
 impl Enchantment {
     #[must_use]
+    /// Returns the equipment slot that this enchantment can be applied to.
     pub fn equipment_slot(&self) -> EquipmentSlot {
         match self {
             Enchantment::SwordOfVengeance => EquipmentSlot::Weapon,
@@ -1303,6 +1322,7 @@ impl PartialOrd for PotionSize {
 
 impl PotionSize {
     #[must_use]
+    /// Returns the stat multiplier given by this potion size.
     pub fn effect(&self) -> f64 {
         match self {
             PotionSize::Small => 0.1,

@@ -211,6 +211,7 @@ pub enum Class {
 impl Class {
     #[must_use]
     #[allow(clippy::enum_glob_use)]
+    /// Returns the primary attribute type for this class.
     pub fn main_attribute(&self) -> AttributeType {
         use Class::*;
         match self {
@@ -227,6 +228,7 @@ impl Class {
     // NOTE: Values for Blood Weaver may be guesses, or changes before release
 
     #[must_use]
+    /// Returns the weapon damage multiplier for this class.
     pub fn weapon_multiplier(self) -> f64 {
         use Class::*;
         match self {
@@ -238,6 +240,7 @@ impl Class {
     }
 
     #[must_use]
+    /// Returns the weapon gem multiplier for this class.
     pub fn weapon_gem_multiplier(&self) -> i32 {
         match self {
             Class::Warrior | Class::Assassin | Class::Berserker => 1,
@@ -246,6 +249,7 @@ impl Class {
     }
 
     #[must_use]
+    /// Returns the weapon attribute multiplier for this class.
     pub fn weapon_attribute_multiplier(&self) -> i32 {
         match self {
             Class::Warrior
@@ -275,6 +279,7 @@ impl Class {
     }
 
     #[must_use]
+    /// Returns the armor multiplier for this class.
     pub fn armor_multiplier(&self) -> f64 {
         match self {
             Class::BattleMage => 5.0,
@@ -285,6 +290,7 @@ impl Class {
     }
 
     #[must_use]
+    /// Returns the maximum armor damage reduction percentage for this class.
     pub fn max_armor_reduction(&self) -> u32 {
         match self {
             Class::Mage => 10,
@@ -303,6 +309,7 @@ impl Class {
     }
 
     #[must_use]
+    /// Returns the damage multiplier for this class.
     pub fn damage_multiplier(&self) -> f64 {
         match self {
             Class::Assassin => 0.625,
@@ -316,6 +323,7 @@ impl Class {
     }
 
     #[must_use]
+    /// Returns whether this class can equip a shield.
     pub fn can_wear_shield(self) -> bool {
         matches!(self, Self::Paladin | Self::Warrior)
     }

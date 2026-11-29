@@ -689,6 +689,7 @@ fn all_numeric_zero(data: &Vals<'_>) -> bool {
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct EventStatus {
+    /// The type of the special event
     pub typ: SpecialEventType,
     /// The time at which this event is scheduled to start at
     pub start: Option<DateTime<Local>>,

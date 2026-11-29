@@ -1,17 +1,33 @@
+/// Arena fights against other players.
 pub mod arena;
+/// Character state, attributes, inventory, and equipment.
 pub mod character;
+/// Parsing of deed data.
 pub mod deeds;
+/// Light and shadow dungeons, dungeon tower, and portal.
 pub mod dungeons;
+/// Special events: legendary dungeon, world boss, and hellevator.
 pub mod event;
+/// Fortress buildings, units, and resources.
 pub mod fortress;
+/// Guild information, chat, raid attacks, and guild portal.
 pub mod guild;
+/// The idle clicker minigame.
 pub mod idle;
+/// Items, equipment slots, shops, and active potions.
 pub mod items;
+/// Contains information about the legendary dungeons event, if it is
+/// currently active
 pub mod legendary_dungeon;
+/// Time-sensitive rewards, advent calendar, and lucky wheel.
 pub mod rewards;
+/// Social interactions: lookup, mail, hall of fames, and other entities.
 pub mod social;
+/// Tavern activities, quests, dice game, toilet, and expeditions.
 pub mod tavern;
+/// The underworld buildings, units, and souls.
 pub mod underworld;
+/// Unlockable features like scrapbook, blacksmith, and witch.
 pub mod unlockables;
 
 use std::{
@@ -53,6 +69,7 @@ pub struct GameState {
     /// Both shops. You can access a specific one either with `get()`,
     /// `get_mut()`, or `[]` and the `ShopType` as the key.
     pub shops: EnumMap<ShopType, Shop>,
+    /// The average item level offered in the shops
     pub shop_item_lvl: u32,
     /// If the player is in a guild, this will contain information about it
     pub guild: Option<Guild>,
@@ -112,6 +129,7 @@ const SHOP_N: usize = 6;
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Shop {
+    /// The type of this shop.
     pub typ: ShopType,
     /// The items this shop has for sale
     pub items: [Item; SHOP_N],
@@ -146,8 +164,11 @@ impl Default for Shop {
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, Copy)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// Identifies a single slot in a shop.
 pub struct ShopPosition {
+    /// The shop the slot belongs to.
     pub typ: ShopType,
+    /// The position of the slot within the shop.
     pub pos: usize,
 }
 
@@ -1629,6 +1650,7 @@ impl ServerTime {
     }
 
     #[must_use]
+    /// Returns the duration remaining until the next midnight on the server.
     pub fn next_midnight(&self) -> std::time::Duration {
         let current = self.current();
         let tomorrow = current.date() + Duration::days(1);

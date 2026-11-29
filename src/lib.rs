@@ -8,7 +8,7 @@
     missing_debug_implementations,
     clippy::pedantic,
     unreachable_pub,
-    // missing_docs
+    missing_docs
 )]
 #![allow(
     clippy::module_name_repetitions,

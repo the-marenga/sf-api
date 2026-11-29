@@ -538,9 +538,13 @@ pub struct ConnectionOptions {
 }
 
 #[derive(Debug, Clone)]
+/// Configuration settings for connecting through an HTTP/HTTPS proxy.
 pub struct ProxySettings {
+    /// The URL of the proxy server (e.g. `http://proxy.example.com:8080`).
     pub url: String,
+    /// Optional username for proxy authentication.
     pub username: Option<String>,
+    /// Optional password for proxy authentication.
     pub password: Option<String>,
 }
 
@@ -561,6 +565,8 @@ impl Default for ConnectionOptions {
 
 #[derive(Debug)]
 #[allow(clippy::module_name_repetitions)]
+/// A high-level session wrapper that maintains and updates the local
+/// [`GameState`].
 pub struct SimpleSession {
     session: Session,
     gamestate: Option<GameState>,

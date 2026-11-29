@@ -12,16 +12,26 @@ use crate::{
 };
 
 #[derive(Debug, Clone)]
+/// A player or companion character that can be modified (upgraded with
+/// equipment, potions, etc.) before being converted into a fighter for
+/// simulation.
 pub struct UpgradeableFighter {
+    /// The name of the fighter.
     pub name: Arc<str>,
+    /// Indicates whether the fighter is a companion.
     pub is_companion: bool,
+    /// The level of the fighter.
     pub level: u16,
+    /// The character class of the fighter.
     pub class: Class,
     /// The base attributes without any equipment, or other boosts
     pub attribute_basis: EnumMap<AttributeType, u32>,
+    /// Percentage bonus to attributes from pets.
     pub pet_attribute_bonus_perc: EnumMap<AttributeType, f64>,
 
+    /// The equipped items of the fighter.
     pub equipment: Equipment,
+    /// Currently active potions (up to 3).
     pub active_potions: [Option<Potion>; 3],
     /// This should be the percentage bonus to skills from pets
     /// The hp bonus in percent this player has from the personal demon portal
@@ -29,6 +39,7 @@ pub struct UpgradeableFighter {
     /// The damage bonus in percent this player has from the guild demon portal
     pub portal_dmg_bonus: u32,
     // The level of the gladiator in the underworld
+    /// The level of the gladiator building in the underworld.
     pub gladiator: u32,
 }
 impl UpgradeableFighter {
@@ -142,6 +153,7 @@ impl UpgradeableFighter {
     }
 
     #[must_use]
+    /// Creates an [`UpgradeableFighter`] from another player's profile.
     pub fn from_other(other: &OtherPlayer) -> Self {
         UpgradeableFighter {
             name: other.name.as_str().into(),
@@ -162,6 +174,8 @@ impl UpgradeableFighter {
     }
 
     #[must_use]
+    /// Calculates the total attributes including bonuses from equipment, gems,
+    /// and potions.
     pub fn attributes(&self) -> EnumMap<AttributeType, u32> {
         let mut total = EnumMap::default();
 
@@ -224,6 +238,8 @@ impl UpgradeableFighter {
 
     #[must_use]
     #[allow(clippy::enum_glob_use)]
+    /// Calculates total hit points based on constitution, class, level,
+    /// potions, portals, and runes.
     pub fn hit_points(&self, attributes: &EnumMap<AttributeType, u32>) -> i64 {
         let mut total = i64::from(*attributes.get(AttributeType::Constitution));
         total = (total as f64 * self.class.health_multiplier(self.is_companion))
@@ -268,13 +284,18 @@ impl UpgradeableFighter {
 }
 
 #[derive(Debug)]
+/// A squad containing the player character and optional companion fighters.
 pub struct PlayerFighterSquad {
+    /// The main player character fighter.
     pub character: UpgradeableFighter,
+    /// Optional companion fighters.
     pub companions: Option<EnumMap<CompanionClass, UpgradeableFighter>>,
 }
 
 impl PlayerFighterSquad {
     #[must_use]
+    /// Creates a new squad containing the character and companions extracted
+    /// from the game state.
     pub fn new(gs: &GameState) -> PlayerFighterSquad {
         let mut pet_attribute_bonus_perc = EnumMap::default();
         if let Some(pets) = &gs.pets {
