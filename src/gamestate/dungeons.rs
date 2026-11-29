@@ -131,6 +131,15 @@ impl Dungeon {
             Dungeon::Shadow(_) => true,
         }
     }
+
+    /// Returns the total number of floors in this dungeon.
+    #[must_use]
+    pub fn total_floors(self) -> u16 {
+        match self {
+            Dungeon::Light(d) => d.total_floors(),
+            Dungeon::Shadow(d) => d.total_floors(),
+        }
+    }
 }
 
 /// All possible light dungeons. They are NOT numbered continuously (17 is
@@ -187,6 +196,18 @@ pub enum LightDungeon {
     WorkshopOfTheHunters = 34,
     RetroTVLegends = 35,
     MeetingRoom = 36,
+}
+
+impl LightDungeon {
+    /// Returns the total number of floors in this dungeon.
+    #[must_use]
+    pub fn total_floors(self) -> u16 {
+        match self {
+            LightDungeon::Tower => 100,
+            LightDungeon::Sandstorm => 1000,
+            _ => 10,
+        }
+    }
 }
 
 impl From<LightDungeon> for Dungeon {
@@ -250,15 +271,28 @@ pub enum ShadowDungeon {
     MeetingRoom = 36,
 }
 
+impl ShadowDungeon {
+    /// Returns the total number of floors in this dungeon.
+    #[must_use]
+    pub fn total_floors(self) -> u16 {
+        match self {
+            ShadowDungeon::Twister => 1000,
+            ShadowDungeon::ContinuousLoopofIdols => 30,
+            _ => 10,
+        }
+    }
+}
+
 impl From<ShadowDungeon> for Dungeon {
     fn from(val: ShadowDungeon) -> Self {
         Dungeon::Shadow(val)
     }
 }
 
-fn update_progress<T: FromPrimitive + enum_map::Enum>(
+fn update_progress<T: FromPrimitive + enum_map::Enum + Copy>(
     data: &Vals<'_>,
     dungeons: &mut EnumMap<T, DungeonProgress>,
+    total_floors: impl Fn(T) -> u16,
 ) {
     for (dungeon_id, raw) in data.iter().enumerate() {
         // Malformed values are not worth warning about and leave the dungeon
@@ -280,7 +314,7 @@ fn update_progress<T: FromPrimitive + enum_map::Enum>(
                     );
                     0
                 });
-                if stage == 10 || stage == 100 && dungeon_id == 14 {
+                if stage >= total_floors(dungeon_typ) {
                     DungeonProgress::Finished
                 } else {
                     DungeonProgress::Open { finished: stage }
@@ -311,20 +345,19 @@ impl Dungeons {
         dungeon_type: DungeonType,
     ) {
         match dungeon_type {
-            DungeonType::Light => update_progress(data, &mut self.light),
+            DungeonType::Light => {
+                update_progress(
+                    data,
+                    &mut self.light,
+                    LightDungeon::total_floors,
+                );
+            }
             DungeonType::Shadow => {
-                update_progress(data, &mut self.shadow);
-                for (dungeon, limit) in [
-                    (ShadowDungeon::ContinuousLoopofIdols, 21),
-                    (ShadowDungeon::Twister, 1000),
-                ] {
-                    let d = self.shadow.get_mut(dungeon);
-                    if let DungeonProgress::Open { finished, .. } = d
-                        && *finished >= limit
-                    {
-                        *d = DungeonProgress::Finished;
-                    }
-                }
+                update_progress(
+                    data,
+                    &mut self.shadow,
+                    ShadowDungeon::total_floors,
+                );
             }
         }
     }
@@ -502,7 +535,7 @@ mod tests {
         );
         assert_eq!(
             dungeons.light.get(LightDungeon::EmeraldScaleAltar),
-            &DungeonProgress::Open { finished: 100 }
+            &DungeonProgress::Finished
         );
         assert_eq!(
             dungeons.light.get(LightDungeon::Tower),
@@ -516,28 +549,9 @@ mod tests {
     }
 
     #[test]
-    fn shadow_progress_finishes_id_14_and_applies_the_post_pass() {
+    fn shadow_progress_uses_each_dungeons_floor_limit() {
         let mut values = vec!["0"; 18];
         values[14] = "100";
-        values[17] = "20";
-        let raw = values.join("/");
-        let data = Vals::from(raw.as_str());
-        let mut dungeons = Dungeons::default();
-
-        dungeons.update_progress(&data, DungeonType::Shadow);
-
-        data.assert_all_read();
-        assert_eq!(
-            dungeons.shadow.get(ShadowDungeon::Twister),
-            &DungeonProgress::Finished
-        );
-        assert_eq!(
-            dungeons.shadow.get(ShadowDungeon::ContinuousLoopofIdols),
-            &DungeonProgress::Open { finished: 20 }
-        );
-
-        let mut values = vec!["0"; 18];
-        values[14] = "1000";
         values[17] = "21";
         let raw = values.join("/");
         let data = Vals::from(raw.as_str());
@@ -548,10 +562,68 @@ mod tests {
         data.assert_all_read();
         assert_eq!(
             dungeons.shadow.get(ShadowDungeon::Twister),
+            &DungeonProgress::Open { finished: 100 }
+        );
+        assert_eq!(
+            dungeons.shadow.get(ShadowDungeon::ContinuousLoopofIdols),
+            &DungeonProgress::Open { finished: 21 }
+        );
+
+        let mut values = vec!["0"; 18];
+        values[14] = "1000";
+        values[17] = "30";
+        let raw = values.join("/");
+        let data = Vals::from(raw.as_str());
+        let mut dungeons = Dungeons::default();
+
+        dungeons.update_progress(&data, DungeonType::Shadow);
+
+        data.assert_all_read();
+        assert_eq!(
+            dungeons.shadow.get(ShadowDungeon::Twister),
             &DungeonProgress::Finished
         );
         assert_eq!(
             dungeons.shadow.get(ShadowDungeon::ContinuousLoopofIdols),
+            &DungeonProgress::Finished
+        );
+    }
+
+    #[test]
+    fn light_progress_uses_tower_and_sandstorm_floor_limits() {
+        let mut values = vec!["0"; 32];
+        values[14] = "10";
+        values[31] = "10";
+        let raw = values.join("/");
+        let data = Vals::from(raw.as_str());
+        let mut dungeons = Dungeons::default();
+
+        dungeons.update_progress(&data, DungeonType::Light);
+
+        data.assert_all_read();
+        assert_eq!(
+            dungeons.light.get(LightDungeon::Tower),
+            &DungeonProgress::Open { finished: 10 }
+        );
+        assert_eq!(
+            dungeons.light.get(LightDungeon::Sandstorm),
+            &DungeonProgress::Open { finished: 10 }
+        );
+
+        values[14] = "100";
+        values[31] = "1000";
+        let raw = values.join("/");
+        let data = Vals::from(raw.as_str());
+
+        dungeons.update_progress(&data, DungeonType::Light);
+
+        data.assert_all_read();
+        assert_eq!(
+            dungeons.light.get(LightDungeon::Tower),
+            &DungeonProgress::Finished
+        );
+        assert_eq!(
+            dungeons.light.get(LightDungeon::Sandstorm),
             &DungeonProgress::Finished
         );
     }
