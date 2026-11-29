@@ -13,15 +13,16 @@ impl NewsEntry {
         let title = from_sf_string(data.str(1)?);
         let raw_timestamp = data.get(2)?;
         let Ok(timestamp) = raw_timestamp.parse::<i64>() else {
-            return Err(SFError::ParsingError(
+            return Err(SFError::ParsingError(format!(
+                "{}: {}",
                 "invalid news ts",
-                raw_timestamp.to_owned(),
-            ));
+                raw_timestamp.to_owned()
+            )));
         };
         let published_at = server_time
             .convert_to_local(timestamp, "msg_date")
             .ok_or_else(|| {
-                SFError::ParsingError("msg date", timestamp.to_string())
+                SFError::ParsingError(format!("{}: {}", "msg date", timestamp))
             })?;
         data.ignore(3..data.len(), "extra news values");
         Ok(Self {

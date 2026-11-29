@@ -94,16 +94,16 @@ impl OtherPlayer {
 
         let raw_race = data.i64(18)?;
         updated.race = FromPrimitive::from_i64(raw_race).ok_or_else(|| {
-            SFError::ParsingError("char race", raw_race.to_string())
+            SFError::ParsingError(format!("{}: {}", "char race", raw_race))
         })?;
         let raw_class = data.i64(20)?;
         let mapped_class = raw_class.wrapping_sub(1);
         updated.class =
             FromPrimitive::from_i64(mapped_class).ok_or_else(|| {
-                SFError::ParsingError(
-                    "character class",
-                    mapped_class.to_string(),
-                )
+                SFError::ParsingError(format!(
+                    "{}: {}",
+                    "character class", mapped_class
+                ))
             })?;
 
         let raw_mount = data.i64(21)?;
@@ -120,10 +120,10 @@ impl OtherPlayer {
         let raw_portal_damage = data.i64(26)?;
         updated.portal_dmg_bonus =
             u32::try_from(raw_portal_damage).map_err(|_| {
-                SFError::ParsingError(
-                    "portal dmg bonus",
-                    raw_portal_damage.to_string(),
-                )
+                SFError::ParsingError(format!(
+                    "{}: {}",
+                    "portal dmg bonus", raw_portal_damage
+                ))
             })?;
         data.ignore(27, "unknown other-player save value");
         updated.portal_hp_bonus = data.u32_or(28, 0);
@@ -244,14 +244,18 @@ impl CombatLogEntry {
         let time = server_time
             .convert_to_local(timestamp, "combat time")
             .ok_or_else(|| {
-                SFError::ParsingError("combat time", timestamp.to_string())
+                SFError::ParsingError(format!(
+                    "{}: {}",
+                    "combat time", timestamp
+                ))
             })?;
         let battle_type =
             FromPrimitive::from_i64(battle_type).ok_or_else(|| {
-                SFError::ParsingError(
+                SFError::ParsingError(format!(
+                    "{}: {}",
                     "combat mt",
-                    format!("{battle_type} @ {time:?}"),
-                )
+                    format_args!("{battle_type} @ {time:?}")
+                ))
             })?;
         data.ignore(5..data.len(), "extra combat log values");
         Ok(Self {
@@ -288,27 +292,26 @@ impl InboxEntry {
         server_time: ServerTime,
     ) -> Result<InboxEntry, SFError> {
         let parts = msg.splitn(4, ',').collect::<Vec<_>>();
-        let raw_title_date =
-            parts.get(3).ok_or_else(|| SFError::TooShortResponse {
-                name: "msg title/date",
-                pos: 3,
-                array: format!("{parts:?}"),
-            })?;
+        let raw_title_date = parts.get(3).ok_or_else(|| {
+            SFError::ParsingError(format!(
+                "Too short response for msg title/date at [3]: {parts:?}"
+            ))
+        })?;
         let Some((title, date)) = raw_title_date.rsplit_once(',') else {
-            return Err(SFError::ParsingError(
-                "title/msg comma",
-                msg.to_string(),
-            ));
+            return Err(SFError::ParsingError(format!(
+                "{}: {}",
+                "title/msg comma", msg
+            )));
         };
 
         let msg_typ = match title {
             "3" => MessageType::GuildKicked,
             "5" => MessageType::GuildInvite,
             x if x.chars().all(|a| a.is_ascii_digit()) => {
-                return Err(SFError::ParsingError(
-                    "msg typ",
-                    title.to_string(),
-                ));
+                return Err(SFError::ParsingError(format!(
+                    "{}: {}",
+                    "msg typ", title
+                )));
             }
             _ => MessageType::Normal,
         };
@@ -318,30 +321,31 @@ impl InboxEntry {
             .ok()
             .and_then(|a| server_time.convert_to_local(a, "msg_date"))
         else {
-            return Err(SFError::ParsingError("msg date", date.to_string()));
+            return Err(SFError::ParsingError(format!(
+                "{}: {}",
+                "msg date", date
+            )));
         };
 
-        let from = parts.get(1).ok_or_else(|| SFError::TooShortResponse {
-            name: "inbox from",
-            pos: 1,
-            array: format!("{parts:?}"),
+        let from = parts.get(1).ok_or_else(|| {
+            SFError::ParsingError(format!(
+                "Too short response for inbox from at [1]: {parts:?}"
+            ))
         })?;
-        let raw_msg_id =
-            parts.first().ok_or_else(|| SFError::TooShortResponse {
-                name: "msg_id",
-                pos: 0,
-                array: format!("{parts:?}"),
-            })?;
+        let raw_msg_id = parts.first().ok_or_else(|| {
+            SFError::ParsingError(format!(
+                "Too short response for msg_id at [0]: {parts:?}"
+            ))
+        })?;
         let msg_id =
             warning_from_str(raw_msg_id, "msg_id").ok_or_else(|| {
-                SFError::ParsingError("msg_id", raw_msg_id.to_string())
+                SFError::ParsingError(format!("{}: {}", "msg_id", raw_msg_id))
             })?;
-        let raw_read =
-            parts.get(2).ok_or_else(|| SFError::TooShortResponse {
-                name: "inbox read",
-                pos: 2,
-                array: format!("{parts:?}"),
-            })?;
+        let raw_read = parts.get(2).ok_or_else(|| {
+            SFError::ParsingError(format!(
+                "Too short response for inbox read at [2]: {parts:?}"
+            ))
+        })?;
 
         Ok(InboxEntry {
             msg_typ,

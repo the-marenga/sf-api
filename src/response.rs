@@ -179,10 +179,10 @@ impl Response {
             && !body.starts_with("success")
             && !body.starts_with("Success")
         {
-            return Err(SFError::ParsingError(
-                "unexpected server response",
-                body.to_string(),
-            ));
+            return Err(SFError::ParsingError(format!(
+                "{}: {}",
+                "unexpected server response", body
+            )));
         }
 
         if body.starts_with("error") || body.starts_with("Error") {
@@ -282,7 +282,7 @@ impl<'a> ResponseVal<'a> {
     pub fn into<T: FromStr>(self, name: &'static str) -> Result<T, SFError> {
         self.value.trim().parse().map_err(|_| {
             error!("Could not convert {name} into target type: {self}");
-            SFError::ParsingError(name, self.value.to_string())
+            SFError::ParsingError(format!("{}: {}", name, self.value))
         })
     }
 
@@ -310,7 +310,11 @@ impl<'a> ResponseVal<'a> {
                         "Could not convert {name} into list because of {c}: \
                          {self}"
                     );
-                    SFError::ParsingError(name, format!("{c:?}"))
+                    SFError::ParsingError(format!(
+                        "{}: {}",
+                        name,
+                        format_args!("{c:?}")
+                    ))
                 })
             })
             .collect()

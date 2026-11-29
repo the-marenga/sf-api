@@ -348,8 +348,8 @@ mod tests {
 
         let data = Vals::by("1,Alice,Guild,42,99,0,de", ',');
         let err = HallOfFamePlayer::parse(&data).unwrap_err();
-        assert!(matches!(err, SFError::ParsingError(name, value)
-            if name == "hof player class" && value == "-1"));
+        assert!(matches!(err, SFError::ParsingError(ref msg)
+            if msg == "hof player class: -1"));
     }
 
     #[test]
@@ -555,14 +555,14 @@ mod tests {
         let unknown = Vals::by("8,Bob,0,999,1700000000,tail", ',');
         let err =
             CombatLogEntry::parse(&unknown, ServerTime::default()).unwrap_err();
-        assert!(matches!(err, SFError::ParsingError(name, value)
-            if name == "combat mt" && value.contains("999 @")));
+        assert!(matches!(err, SFError::ParsingError(ref msg)
+            if msg.contains("combat mt:") && msg.contains("999 @")));
 
         let bad_time = Vals::by("9,Bob,0,2,0,tail", ',');
         let err = CombatLogEntry::parse(&bad_time, ServerTime::default())
             .unwrap_err();
-        assert!(matches!(err, SFError::ParsingError(name, _)
-            if name == "combat time"));
+        assert!(matches!(err, SFError::ParsingError(ref msg)
+            if msg.starts_with("combat time:")));
     }
 
     #[test]
@@ -677,8 +677,8 @@ mod tests {
             let raw = values.join("/");
             let data = Vals::from(raw.as_str());
             let err = player.update(&data, server_time).unwrap_err();
-            assert!(matches!(err, SFError::ParsingError(name, _)
-                if name == expected_name));
+            assert!(matches!(err, SFError::ParsingError(ref msg)
+                if msg.starts_with(&format!("{expected_name}:"))));
             assert_eq!(format!("{player:?}"), before);
         }
 

@@ -350,13 +350,14 @@ impl Fighter {
         let class =
             data.enum_map(27, |raw| raw.wrapping_sub(1))
                 .ok_or_else(|| {
-                    SFError::ParsingError(
+                    SFError::ParsingError(format!(
+                        "{}: {}",
                         "fighter class",
-                        format!(
+                        format_args!(
                             "Unknown fighter class: {}",
                             data.u32_or(27, 0)
-                        ),
-                    )
+                        )
+                    ))
                 })?;
 
         let raw_name = data.str_or(6, "");

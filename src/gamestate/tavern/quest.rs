@@ -42,7 +42,10 @@ impl DiceGame {
         let raw = data.u32(0)?;
         let win_typ =
             DiceType::from_u32(raw.saturating_sub(1)).ok_or_else(|| {
-                SFError::ParsingError("dice reward type", raw.to_string())
+                SFError::ParsingError(format!(
+                    "{}: {}",
+                    "dice reward type", raw
+                ))
             })?;
         let amount = data.u32(1)?;
         data.ignore(2.., "extra dice reward values");

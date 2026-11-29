@@ -648,11 +648,17 @@ impl Witch {
             // makes this annoying. A Option<(u32, u32)> is also weird
             let raw_current = data.i64(2)?;
             let current: i32 = raw_current.try_into().map_err(|_| {
-                SFError::ParsingError("witch current", raw_current.to_string())
+                SFError::ParsingError(format!(
+                    "{}: {}",
+                    "witch current", raw_current
+                ))
             })?;
             let raw_target = data.i64(3)?;
             let target: i32 = raw_target.try_into().map_err(|_| {
-                SFError::ParsingError("witch target", raw_target.to_string())
+                SFError::ParsingError(format!(
+                    "{}: {}",
+                    "witch target", raw_target
+                ))
             })?;
             #[allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
             if current < 0 || target <= 0 {
@@ -667,7 +673,7 @@ impl Witch {
 
         let raw_count = data.i64(4)?;
         let e_count: u8 = raw_count.try_into().map_err(|_| {
-            SFError::ParsingError("enchant count", raw_count.to_string())
+            SFError::ParsingError(format!("{}: {}", "enchant count", raw_count))
         })?;
         for i in 0..e_count {
             let pos = 6 + 3 * usize::from(i);
@@ -1181,15 +1187,15 @@ impl PetStats {
         data.ignore(17..data.len(), "extra pet stat values");
 
         let class = FromPrimitive::from_i64(raw_class).ok_or_else(|| {
-            SFError::ParsingError("pet class", raw_class.to_string())
+            SFError::ParsingError(format!("{}: {}", "pet class", raw_class))
         })?;
         let element = match raw_element {
             0 => HabitatType::from_pet_id(i64::try_from(pet_id).unwrap_or(0))
                 .ok_or_else(|| {
-                SFError::ParsingError("det pet typ", pet_id.to_string())
+                SFError::ParsingError(format!("{}: {}", "det pet typ", pet_id))
             })?,
             x => HabitatType::from_typ_id(x).ok_or_else(|| {
-                SFError::ParsingError("det pet typ", x.to_string())
+                SFError::ParsingError(format!("{}: {}", "det pet typ", x))
             })?,
         };
 
@@ -2336,7 +2342,7 @@ mod tests {
         data.assert_all_read();
         assert!(matches!(
             err,
-            SFError::ParsingError("pet class", ref value) if value == "999"
+            SFError::ParsingError(ref msg) if msg == "pet class: 999"
         ));
 
         let raw = vals_with(&[(16, "999")], 18).join("/");
@@ -2345,7 +2351,7 @@ mod tests {
         data.assert_all_read();
         assert!(matches!(
             err,
-            SFError::ParsingError("det pet typ", ref value) if value == "999"
+            SFError::ParsingError(ref msg) if msg == "det pet typ: 999"
         ));
 
         let raw = vals_with(&[(0, "0"), (16, "0")], 18).join("/");
@@ -2354,7 +2360,7 @@ mod tests {
         data.assert_all_read();
         assert!(matches!(
             err,
-            SFError::ParsingError("det pet typ", ref value) if value == "0"
+            SFError::ParsingError(ref msg) if msg == "det pet typ: 0"
         ));
     }
 
