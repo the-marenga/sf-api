@@ -654,13 +654,7 @@ fn update_attribute_block<A: enum_map::Enum>(
     for (idx, value) in map.values_mut().enumerate() {
         let pos = start + idx;
         if pos < data.len() {
-            let raw = data.i64(pos)?;
-            *value = u32::try_from(raw).unwrap_or_else(|_| {
-                warn!(
-                    "Invalid value for attribute val in server response: {raw}"
-                );
-                0
-            });
+            *value = data.u32_or(pos, 0);
         }
     }
     Ok(())
@@ -690,64 +684,16 @@ impl OtherPlayer {
         Ok(())
     }
 
-    pub(crate) fn update_fortress(
-        &mut self,
-        data: &Vals<'_>,
-    ) -> Result<(), SFError> {
-        let upgrades = data.i64(0)?;
-        let fortifications = data.i64(1)?;
-        let archers = data.i64(2)?;
-        let mages = data.i64(3)?;
-        let wood = data.i64(4)?;
-        let stone = data.i64(5)?;
-        data.ignore(6..data.len(), "extra other-player fortress values");
-
+    pub(crate) fn update_fortress(&mut self, data: &Vals<'_>) {
         let mut fortress = self.fortress.clone().unwrap_or_default();
-        fortress.upgrade_count = u32::try_from(upgrades).unwrap_or_else(|_| {
-            warn!(
-                "Invalid value for other ft upgrades in server response: \
-                 {upgrades}"
-            );
-            0
-        });
-        fortress.fortifications_level = u16::try_from(fortifications)
-            .unwrap_or_else(|_| {
-                warn!(
-                    "Invalid value for other soldier fortifications in server \
-                     response: {fortifications}"
-                );
-                0
-            });
-        fortress.archer_count = u16::try_from(archers).unwrap_or_else(|_| {
-            warn!(
-                "Invalid value for other mage count in server response: \
-                 {archers}"
-            );
-            0
-        });
-        fortress.mage_count = u16::try_from(mages).unwrap_or_else(|_| {
-            warn!(
-                "Invalid value for other soldier advice in server response: \
-                 {mages}"
-            );
-            0
-        });
-        fortress.lootable_wood = u64::try_from(wood).unwrap_or_else(|_| {
-            warn!(
-                "Invalid value for other lootable wood in server response: \
-                 {wood}"
-            );
-            0
-        });
-        fortress.lootable_stone = u64::try_from(stone).unwrap_or_else(|_| {
-            warn!(
-                "Invalid value for other lootable stone in server response: \
-                 {stone}"
-            );
-            0
-        });
+        fortress.upgrade_count = data.u32_or(0, 0);
+        fortress.fortifications_level = data.u16_or(1, 0);
+        fortress.archer_count = data.u16_or(2, 0);
+        fortress.mage_count = data.u16_or(3, 0);
+        fortress.lootable_wood = data.u64_or(4, 0);
+        fortress.lootable_stone = data.u64_or(5, 0);
+        data.ignore(6..data.len(), "extra other-player fortress values");
         self.fortress = Some(fortress);
-        Ok(())
     }
 
     pub(crate) fn update(
@@ -757,48 +703,17 @@ impl OtherPlayer {
     ) -> Result<(), SFError> {
         let mut updated = self.clone();
         data.ignore(0, "unknown other-player save value");
-        let raw_player_id = data.i64(1)?;
-        updated.player_id = u32::try_from(raw_player_id).unwrap_or_else(|_| {
-            warn!(
-                "Invalid value for player id in server response: \
-                 {raw_player_id}"
-            );
-            0
-        });
+        updated.player_id = data.u32_or(1, 0);
         data.ignore(2, "unknown other-player save value");
         let raw_level = data.i64(3)? & 0xffff;
         updated.level = u16::try_from(raw_level).unwrap_or_else(|_| {
             warn!("Invalid value for level in server response: {raw_level}");
             0
         });
-        let raw_experience = data.i64(4)?;
-        updated.experience =
-            u64::try_from(raw_experience).unwrap_or_else(|_| {
-                warn!(
-                    "Invalid value for experience in server response: \
-                     {raw_experience}"
-                );
-                0
-            });
-        let raw_next_level_xp = data.i64(5)?;
-        updated.next_level_xp = u64::try_from(raw_next_level_xp)
-            .unwrap_or_else(|_| {
-                warn!(
-                    "Invalid value for xp to next lvl in server response: \
-                     {raw_next_level_xp}"
-                );
-                0
-            });
-        let raw_honor = data.i64(6)?;
-        updated.honor = u32::try_from(raw_honor).unwrap_or_else(|_| {
-            warn!("Invalid value for honor in server response: {raw_honor}");
-            0
-        });
-        let raw_rank = data.i64(7)?;
-        updated.rank = u32::try_from(raw_rank).unwrap_or_else(|_| {
-            warn!("Invalid value for rank in server response: {raw_rank}");
-            0
-        });
+        updated.experience = data.u64_or(4, 0);
+        updated.next_level_xp = data.u64_or(5, 0);
+        updated.honor = data.u32_or(6, 0);
+        updated.rank = data.u32_or(7, 0);
         updated.portrait = Portrait::parse_vals(&data.window(8..20));
 
         let raw_race = data.i64(18)?;
@@ -823,31 +738,9 @@ impl OtherPlayer {
         }
 
         data.ignore(22, "unknown other-player save value");
-        let raw_armor = data.i64(23)?;
-        updated.armor = u64::try_from(raw_armor).unwrap_or_else(|_| {
-            warn!(
-                "Invalid value for total armor in server response: {raw_armor}"
-            );
-            0
-        });
-        let raw_min_damage = data.i64(24)?;
-        updated.min_damage =
-            u32::try_from(raw_min_damage).unwrap_or_else(|_| {
-                warn!(
-                    "Invalid value for min damage in server response: \
-                     {raw_min_damage}"
-                );
-                0
-            });
-        let raw_max_damage = data.i64(25)?;
-        updated.max_damage =
-            u32::try_from(raw_max_damage).unwrap_or_else(|_| {
-                warn!(
-                    "Invalid value for max damage in server response: \
-                     {raw_max_damage}"
-                );
-                0
-            });
+        updated.armor = data.u64_or(23, 0);
+        updated.min_damage = data.u32_or(24, 0);
+        updated.max_damage = data.u32_or(25, 0);
         let raw_portal_damage = data.i64(26)?;
         updated.portal_dmg_bonus =
             u32::try_from(raw_portal_damage).map_err(|_| {
@@ -857,15 +750,7 @@ impl OtherPlayer {
                 )
             })?;
         data.ignore(27, "unknown other-player save value");
-        let raw_portal_hp = data.i64(28)?;
-        updated.portal_hp_bonus =
-            u32::try_from(raw_portal_hp).unwrap_or_else(|_| {
-                warn!(
-                    "Invalid value for portal hp bonus in server response: \
-                     {raw_portal_hp}"
-                );
-                0
-            });
+        updated.portal_hp_bonus = data.u32_or(28, 0);
         updated.mount_end = data.server_time(29, server_time)?;
 
         update_attribute_block(&mut updated.attribute_basis, data, 30)?;
@@ -884,15 +769,7 @@ impl OtherPlayer {
                     0
                 }));
         }
-        let raw_gladiator_lvl = data.i64(69)?;
-        updated.gladiator_lvl = u32::try_from(raw_gladiator_lvl)
-            .unwrap_or_else(|_| {
-                warn!(
-                    "Invalid value for gladiator lvl in server response: \
-                     {raw_gladiator_lvl}"
-                );
-                0
-            });
+        updated.gladiator_lvl = data.u32_or(69, 0);
 
         data.ignore(45..66, "unmodelled other-player save values");
         data.ignore(67..69, "unmodelled other-player save values");
@@ -901,18 +778,10 @@ impl OtherPlayer {
         Ok(())
     }
 
-    pub(crate) fn update_unit_levels(
-        &mut self,
-        data: &Vals<'_>,
-    ) -> Result<(), SFError> {
-        let raw_level = data.i64(0)?;
-        let level = u16::try_from(raw_level).unwrap_or_else(|_| {
-            warn!("Invalid value for wall_lvl in server response: {raw_level}");
-            0
-        });
+    pub(crate) fn update_unit_levels(&mut self, data: &Vals<'_>) {
+        let level = data.u16_or(0, 0);
         data.ignore(1..data.len(), "extra other-player unit levels");
         self.wall_combat_lvl = level;
-        Ok(())
     }
 }
 
@@ -1167,23 +1036,8 @@ impl OtherGuild {
                 0
             });
         let member_count = usize::from(updated.member_count);
-        let raw_raid_count = required_guild_i64(data, 8)?;
-        updated.finished_raids =
-            u16::try_from(raw_raid_count).unwrap_or_else(|_| {
-                warn!(
-                    "Invalid value for raid count in server response: \
-                     {raw_raid_count}"
-                );
-                0
-            });
-        let raw_guild_honor = required_guild_i64(data, 13)?;
-        updated.honor = u32::try_from(raw_guild_honor).unwrap_or_else(|_| {
-            warn!(
-                "Invalid value for other guild honor in server response: \
-                 {raw_guild_honor}"
-            );
-            0
-        });
+        updated.finished_raids = data.u16_or(8, 0);
+        updated.honor = data.u32_or(13, 0);
 
         updated.members.resize_with(member_count, Default::default);
         for (idx, member) in updated.members.iter_mut().enumerate() {
@@ -2087,12 +1941,14 @@ mod tests {
             assert_eq!(format!("{player:?}"), before);
         }
 
+        // Plain scalars fall back to 0 instead of rejecting the whole record.
         let mut values = other_player_values();
         values[30] = "bad".to_owned();
         let raw = values.join("/");
         let data = Vals::from(raw.as_str());
-        assert!(player.update(&data, server_time).is_err());
-        assert_eq!(format!("{player:?}"), before);
+        player.update(&data, server_time).unwrap();
+        data.assert_all_read();
+        assert_eq!(player.attribute_basis.as_array()[0], 0);
     }
 
     #[test]
@@ -2150,7 +2006,7 @@ mod tests {
             ..Default::default()
         };
         let data = Vals::from("10/11/12/13/14/15/extra");
-        player.update_fortress(&data).unwrap();
+        player.update_fortress(&data);
         data.assert_all_read();
         let fortress = player.fortress.as_ref().unwrap();
         assert_eq!(fortress.upgrade_count, 10);
@@ -2162,15 +2018,18 @@ mod tests {
         assert_eq!(fortress.soldier_advice, 99);
         assert_eq!(fortress.rank, 7);
 
-        let before = format!("{player:?}");
-        for raw in ["1/2/3/bad/5/6/tail", "1/2/3/4/5"] {
+        for (raw, expected_mages) in
+            [("1/2/3/bad/5/6/tail", 0), ("1/2/3/4/5", 4)]
+        {
             let data = Vals::from(raw);
-            assert!(player.update_fortress(&data).is_err());
-            assert_eq!(format!("{player:?}"), before);
+            player.update_fortress(&data);
+            data.assert_all_read();
+            let fortress = player.fortress.as_ref().unwrap();
+            assert_eq!(fortress.mage_count, expected_mages);
         }
 
         let data = Vals::from("-1/-1/-1/-1/-1/-1");
-        player.update_fortress(&data).unwrap();
+        player.update_fortress(&data);
         data.assert_all_read();
         let fortress = player.fortress.as_ref().unwrap();
         assert_eq!(fortress.upgrade_count, 0);
@@ -2188,25 +2047,25 @@ mod tests {
             ..Default::default()
         };
         let data = Vals::from("42/ignored/also ignored");
-        player.update_unit_levels(&data).unwrap();
+        player.update_unit_levels(&data);
         data.assert_all_read();
         assert_eq!(player.wall_combat_lvl, 42);
 
         let data = Vals::from("70000/tail");
-        player.update_unit_levels(&data).unwrap();
+        player.update_unit_levels(&data);
         data.assert_all_read();
         assert_eq!(player.wall_combat_lvl, 0);
 
         let data = Vals::from("-1/tail");
-        player.update_unit_levels(&data).unwrap();
+        player.update_unit_levels(&data);
         data.assert_all_read();
         assert_eq!(player.wall_combat_lvl, 0);
 
-        let before = format!("{player:?}");
         for raw in ["", "bad/tail"] {
             let data = Vals::from(raw);
-            assert!(player.update_unit_levels(&data).is_err());
-            assert_eq!(format!("{player:?}"), before);
+            player.update_unit_levels(&data);
+            data.assert_all_read();
+            assert_eq!(player.wall_combat_lvl, 0);
         }
     }
 

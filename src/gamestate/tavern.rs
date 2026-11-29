@@ -125,14 +125,7 @@ impl ExpeditionsEvent {
         for idx in 0..complete {
             let chunk = reward_data.window(idx * 2..(idx + 1) * 2);
             let typ = RewardType::parse(chunk.i64_or(0, 0));
-            let raw_amount = chunk.i64_or(1, 0);
-            let amount = u64::try_from(raw_amount).unwrap_or_else(|_| {
-                warn!(
-                    "Invalid value for reward amount in server response: \
-                     {raw_amount}"
-                );
-                0
-            });
+            let amount = chunk.u64_or(1, 0);
             rewards.push(Reward { typ, amount });
         }
         reward_data.ignore(complete * 2.., "odd halftime reward tail");

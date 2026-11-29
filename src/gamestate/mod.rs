@@ -1095,7 +1095,7 @@ impl GameState {
             "otherplayerunitlevel" => {
                 other_player
                     .get_or_insert_with(Default::default)
-                    .update_unit_levels(&val.list())?;
+                    .update_unit_levels(&val.list());
             }
             "petsrank" => {
                 self.pets.get_or_insert_with(Default::default).rank =
@@ -1538,7 +1538,7 @@ impl GameState {
             "otherplayerfortressinfo" => {
                 other_player
                     .get_or_insert_default()
-                    .update_fortress(&val.list())?;
+                    .update_fortress(&val.list());
             }
             x if x.contains("average") && x.ends_with("level") => {
                 // We do not care about avg. item lvl

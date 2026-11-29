@@ -514,15 +514,7 @@ pub struct EnchantmentIdent(pub(crate) NonZeroU8);
 impl Witch {
     pub(crate) fn update(&mut self, data: &Vals<'_>) -> Result<(), SFError> {
         data.ignore(0..2, "unknown witch values");
-        let raw_price = data.i64(35)?;
-        self.enchantment_price =
-            u64::try_from(raw_price).unwrap_or_else(|_| {
-                warn!(
-                    "Invalid value for witch price in server response: \
-                     {raw_price}"
-                );
-                u64::MAX
-            });
+        self.enchantment_price = data.u64_or(35, u64::MAX);
         self.required_item = None;
         if data.i64(33)? == 0 {
             let raw_required = data.i64(34)?;
@@ -616,15 +608,7 @@ impl Blacksmith {
         data: &Vals<'_>,
         server_time: ServerTime,
     ) -> Result<(), SFError> {
-        let raw_dismantles = data.i64(0)?;
-        self.dismantle_left =
-            u8::try_from(raw_dismantles).unwrap_or_else(|_| {
-                warn!(
-                    "Invalid value for dismantles left in server response: \
-                     {raw_dismantles}"
-                );
-                0
-            });
+        self.dismantle_left = data.u8_or(0, 0);
         let raw_time = data.i64(1)?;
         self.last_dismantled =
             server_time.convert_to_local(raw_time, "bs time");
@@ -874,26 +858,11 @@ impl Pets {
         .enumerate()
         {
             let info = self.habitats.get_mut(element);
-            let raw_explored = data.i64(210 + element_idx)?;
-            let explored = u32::try_from(raw_explored).unwrap_or_else(|_| {
-                warn!(
-                    "Invalid value for pet exp in server response: \
-                     {raw_explored}"
-                );
-                20
-            });
+            let explored = data.u32_or(210 + element_idx, 20);
             info.exploration = if explored == 20 {
                 HabitatExploration::Finished
             } else {
-                let raw_next_lvl = data.i64(238 + element_idx)?;
-                let next_lvl =
-                    u16::try_from(raw_next_lvl).unwrap_or_else(|_| {
-                        warn!(
-                            "Invalid value for next exp pet lvl in server \
-                             response: {raw_next_lvl}"
-                        );
-                        1_000
-                    });
+                let next_lvl = data.u16_or(238 + element_idx, 1_000);
                 HabitatExploration::Exploring {
                     fights_won: explored,
                     next_fight_lvl: next_lvl,
@@ -902,23 +871,8 @@ impl Pets {
             for (pet_pos, pet) in info.pets.iter_mut().enumerate() {
                 pet_id += 1;
                 pet.id = pet_id;
-                let raw_level = data.i64((pet_id + 1) as usize)?;
-                pet.level = u16::try_from(raw_level).unwrap_or_else(|_| {
-                    warn!(
-                        "Invalid value for pet level in server response: \
-                         {raw_level}"
-                    );
-                    0
-                });
-                let raw_fruits = data.i64((pet_id + 109) as usize)?;
-                pet.fruits_today =
-                    u16::try_from(raw_fruits).unwrap_or_else(|_| {
-                        warn!(
-                            "Invalid value for pet fruits td in server \
-                             response: {raw_fruits}"
-                        );
-                        0
-                    });
+                pet.level = data.u16_or((pet_id + 1) as usize, 0);
+                pet.fruits_today = data.u16_or((pet_id + 109) as usize, 0);
                 pet.element = element;
                 pet.can_be_found =
                     pet.level == 0 && explored as usize >= pet_pos;
@@ -930,47 +884,16 @@ impl Pets {
         data.ignore(238..243, "unused next exploration levels");
 
         data.ignore(102, "unused pet value");
-        let raw_total = data.i64(103)?;
-        self.total_collected = u16::try_from(raw_total).unwrap_or_else(|_| {
-            warn!(
-                "Invalid value for total pets in server response: {raw_total}"
-            );
-            0
-        });
+        self.total_collected = data.u16_or(103, 0);
         data.ignore(104..110, "unused pet values");
 
-        let raw_opponent = data.i64(231)?;
-        self.opponent.id = u32::try_from(raw_opponent).unwrap_or_else(|_| {
-            warn!(
-                "Invalid value for pet opponent id in server response: \
-                 {raw_opponent}"
-            );
-            0
-        });
+        self.opponent.id = data.u32_or(231, 0);
         let raw_next_free = data.i64(232)?;
         self.opponent.next_free_battle =
             server_time.convert_to_local(raw_next_free, "next free pet fight");
-        let raw_rank = data.i64(233)?;
-        self.rank = u32::try_from(raw_rank).unwrap_or_else(|_| {
-            warn!("Invalid value for pet rank in server response: {raw_rank}");
-            0
-        });
-        let raw_honor = data.i64(234)?;
-        self.honor = u32::try_from(raw_honor).unwrap_or_else(|_| {
-            warn!(
-                "Invalid value for pet honor in server response: {raw_honor}"
-            );
-            0
-        });
-        let raw_enemies = data.i64(235)?;
-        self.opponent.pet_count =
-            u32::try_from(raw_enemies).unwrap_or_else(|_| {
-                warn!(
-                    "Invalid value for pet enemy count in server response: \
-                     {raw_enemies}"
-                );
-                0
-            });
+        self.rank = data.u32_or(233, 0);
+        self.honor = data.u32_or(234, 0);
+        self.opponent.pet_count = data.u32_or(235, 0);
         let raw_level_total = data.i64(236)?;
         self.opponent.level_total = u32::try_from(raw_level_total)
             .unwrap_or_else(|_| {
@@ -993,14 +916,7 @@ impl Pets {
         {
             let pos = 250 + idx;
             if pos < data.len() {
-                let raw = data.i64(pos)?;
-                *bonus = u32::try_from(raw).unwrap_or_else(|_| {
-                    warn!(
-                        "Invalid value for attribute val in server response: \
-                         {raw}"
-                    );
-                    0
-                });
+                *bonus = data.u32_or(pos, 0);
             }
         }
         data.ignore(255..data.len(), "extra pet values");
@@ -1102,64 +1018,22 @@ impl HabitatType {
 
 impl PetStats {
     pub(crate) fn parse(data: &Vals<'_>) -> Result<Self, SFError> {
-        let raw_pet_id = data.i64(0)?;
-        let pet_id: usize = usize::try_from(raw_pet_id).unwrap_or_else(|_| {
-            warn!(
-                "Invalid value for pet index in server response: {raw_pet_id}"
-            );
-            0
-        });
-        let raw_level = data.i64(1)?;
-        let level = u16::try_from(raw_level).unwrap_or_else(|_| {
-            warn!("Invalid value for pet lvl in server response: {raw_level}");
-            0
-        });
-        let raw_armor = data.i64(2)?;
-        let armor = u16::try_from(raw_armor).unwrap_or_else(|_| {
-            warn!(
-                "Invalid value for pet armor in server response: {raw_armor}"
-            );
-            0
-        });
+        let pet_id: usize = data.usize_or(0, 0);
+        let level = data.u16_or(1, 0);
+        let armor = data.u16_or(2, 0);
         let raw_class = data.i64(3)?;
-        let raw_min_damage = data.i64(14)?;
-        let min_damage = u16::try_from(raw_min_damage).unwrap_or_else(|_| {
-            warn!(
-                "Invalid value for min damage in server response: \
-                 {raw_min_damage}"
-            );
-            0
-        });
-        let raw_max_damage = data.i64(15)?;
-        let max_damage = u16::try_from(raw_max_damage).unwrap_or_else(|_| {
-            warn!(
-                "Invalid value for max damage in server response: \
-                 {raw_max_damage}"
-            );
-            0
-        });
+        let min_damage = data.u16_or(14, 0);
+        let max_damage = data.u16_or(15, 0);
         let raw_element = data.i64(16)?;
 
         let mut attributes = EnumMap::default();
         for (idx, val) in attributes.as_mut_slice().iter_mut().enumerate() {
-            let raw = data.i64(4 + idx)?;
-            *val = u32::try_from(raw).unwrap_or_else(|_| {
-                warn!(
-                    "Invalid value for attribute val in server response: {raw}"
-                );
-                0
-            });
+            *val = data.u32_or(4 + idx, 0);
         }
         let mut bonus_attributes = EnumMap::default();
         for (idx, val) in bonus_attributes.as_mut_slice().iter_mut().enumerate()
         {
-            let raw = data.i64(9 + idx)?;
-            *val = u32::try_from(raw).unwrap_or_else(|_| {
-                warn!(
-                    "Invalid value for attribute val in server response: {raw}"
-                );
-                0
-            });
+            *val = data.u32_or(9 + idx, 0);
         }
         data.ignore(17..data.len(), "extra pet stat values");
 
