@@ -412,39 +412,38 @@ impl GameState {
         data.ignore(23..data.len(), "extra character status values");
     }
 
-    pub(crate) fn update_resources(
-        &mut self,
-        res: &[i64],
-    ) -> Result<(), SFError> {
-        self.character.mushrooms = res.csiget(1, "mushrooms", 0)?;
-        self.character.silver = res.csiget(2, "player silver", 0)?;
-        self.tavern.quicksand_glasses =
-            res.csiget(4, "quicksand glass count", 0)?;
+    pub(crate) fn update_resources(&mut self, res: &Vals<'_>) {
+        res.ignore(0, "unknown resource value");
+        self.character.mushrooms = res.u32_or(1, 0);
+        self.character.silver = res.u64_or(2, 0);
+        self.specials.wheel.lucky_coins = res.u32_or(3, 0);
+        self.tavern.quicksand_glasses = res.u32_or(4, 0);
+        res.ignore(6, "unused resource value");
+        res.ignore(8, "unused resource value");
 
-        self.specials.wheel.lucky_coins = res.csiget(3, "lucky coins", 0)?;
         let bs = self.blacksmith.get_or_insert_with(Default::default);
-        bs.metal = res.csiget(9, "bs metal", 0)?;
-        bs.arcane = res.csiget(10, "bs arcane", 0)?;
+        bs.metal = res.u64_or(9, 0);
+        bs.arcane = res.u64_or(10, 0);
+
         let fortress = self.fortress.get_or_insert_with(Default::default);
         fortress
             .resources
             .get_mut(FortressResourceType::Wood)
-            .current = res.csiget(5, "saved wood ", 0)?;
+            .current = res.u64_or(5, 0);
         fortress
             .resources
             .get_mut(FortressResourceType::Stone)
-            .current = res.csiget(7, "saved stone", 0)?;
+            .current = res.u64_or(7, 0);
 
         let pets = self.pets.get_or_insert_with(Default::default);
         for (e_pos, element) in HabitatType::iter().enumerate() {
-            pets.habitats.get_mut(element).fruits =
-                res.csiget(12 + e_pos, "fruits", 0)?;
+            pets.habitats.get_mut(element).fruits = res.u16_or(12 + e_pos, 0);
         }
 
         self.underworld
             .get_or_insert_with(Default::default)
-            .souls_current = res.csiget(11, "uu souls saved", 0)?;
-        Ok(())
+            .souls_current = res.u64_or(11, 0);
+        res.ignore(17..res.len(), "extra resource values");
     }
 
     /// Returns the time of the server. This is just an 8 byte copy behind the
@@ -764,7 +763,7 @@ impl GameState {
                     IdleGame::parse_idle_game(&val.list(), server_time);
             }
             "resources" => {
-                self.update_resources(&val.into_list("resources")?)?;
+                self.update_resources(&val.list());
             }
             "chattime" => {
                 // let _chat_time = server_time
@@ -2119,5 +2118,49 @@ mod tests {
                 special_portrait: 99,
             }
         );
+    }
+
+    #[test]
+    fn resources_update_reads_every_mapped_field_and_ignores_gaps() {
+        let raw = "ignored/10/20/30/40/50/ignored/60/ignored/70/80/90/1/2/3/4/\
+                   5/extra/more";
+        let data = Vals::from(raw);
+        let mut state = GameState::default();
+
+        state.update_resources(&data);
+        data.assert_all_read();
+
+        assert_eq!(state.character.mushrooms, 10);
+        assert_eq!(state.character.silver, 20);
+        assert_eq!(state.specials.wheel.lucky_coins, 30);
+        assert_eq!(state.tavern.quicksand_glasses, 40);
+        let fortress = state.fortress.as_ref().unwrap();
+        assert_eq!(
+            fortress.resources.get(FortressResourceType::Wood).current,
+            50
+        );
+        assert_eq!(
+            fortress.resources.get(FortressResourceType::Stone).current,
+            60
+        );
+        let bs = state.blacksmith.as_ref().unwrap();
+        assert_eq!(bs.metal, 70);
+        assert_eq!(bs.arcane, 80);
+        assert_eq!(state.underworld.as_ref().unwrap().souls_current, 90);
+        let pets = state.pets.as_ref().unwrap();
+        for (idx, element) in HabitatType::iter().enumerate() {
+            assert_eq!(
+                pets.habitats.get(element).fruits,
+                u16::try_from(idx).unwrap_or(0) + 1
+            );
+        }
+
+        let truncated = Vals::from("ignored/7");
+        let mut fresh = GameState::default();
+        fresh.update_resources(&truncated);
+        truncated.assert_all_read();
+        assert_eq!(fresh.character.mushrooms, 7);
+        assert_eq!(fresh.character.silver, 0);
+        assert_eq!(fresh.underworld.as_ref().unwrap().souls_current, 0);
     }
 }
