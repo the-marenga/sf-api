@@ -1,3 +1,5 @@
+#[cfg(feature = "serde")]
+extern crate serde;
 use chrono::{DateTime, Local};
 use num_derive::FromPrimitive;
 use num_traits::FromPrimitive;
@@ -1200,6 +1202,10 @@ mod tests {
     #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
     use super::*;
+    use crate::{
+        gamestate::{ServerTime, items::Item},
+        response::Vals,
+    };
 
     const ITEM: &str = "1/0/0/1010/0/149/265/5/4/0/108/72/0/83940/10/0/0/45/0";
 

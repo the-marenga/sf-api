@@ -1,6 +1,12 @@
 #[cfg(feature = "serde")]
 extern crate serde;
+/// Hellevator event parsing and state.
+pub mod hellevator;
+/// Legendary dungeon event parsing and state.
+pub mod legendary_dungeon;
 use enum_map::*;
+pub use hellevator::*;
+pub use legendary_dungeon::*;
 use strum::EnumIter;
 
 #[cfg(test)]

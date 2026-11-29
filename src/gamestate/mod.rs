@@ -18,7 +18,7 @@ pub mod idle;
 pub mod items;
 /// Contains information about the legendary dungeons event, if it is
 /// currently active
-pub mod legendary_dungeon;
+pub mod pets;
 /// Time-sensitive rewards, advent calendar, and lucky wheel.
 pub mod rewards;
 /// Social interactions: lookup, mail, hall of fames, and other entities.
@@ -37,6 +37,8 @@ use std::{
 
 use chrono::{DateTime, Duration, Local, NaiveDateTime};
 use enum_map::EnumMap;
+/// Backwards-compatible path for the legendary dungeon module.
+pub use event::legendary_dungeon;
 use log::{error, warn};
 use num_traits::FromPrimitive;
 use strum::{EnumCount, IntoEnumIterator};
@@ -46,8 +48,8 @@ use crate::{
     error::*,
     gamestate::{
         arena::*, character::*, deeds::*, dungeons::*, event::*, fortress::*,
-        guild::*, idle::*, items::*, legendary_dungeon::*, rewards::*,
-        social::*, tavern::*, underworld::*, unlockables::*,
+        guild::*, idle::*, items::*, rewards::*, social::*, tavern::*,
+        underworld::*, unlockables::*,
     },
     misc::*,
     response::{Response, ResponseVal, Vals},
