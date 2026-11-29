@@ -15,6 +15,8 @@ use crate::{
 
 #[derive(Debug, Clone, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// Information about the character's mailbox, combat log, and claimable
+/// rewards.
 pub struct Mail {
     /// All the fights, that the character has stored for some reason
     pub combat_log: Vec<CombatLogEntry>,
@@ -161,42 +163,71 @@ impl OtherPlayer {
 
 #[derive(Debug, Clone, FromPrimitive)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// The type of combat represented in a combat log entry
 pub enum CombatMessageType {
+    /// An arena fight against another player
     Arena = 0,
+    /// A tavern quest fight
     Quest = 1,
+    /// A guild fight
     GuildFight = 2,
+    /// A guild raid fight
     GuildRaid = 3,
+    /// A dungeon fight
     Dungeon = 4,
+    /// A tower fight
     TowerFight = 5,
+    /// A lost fight
     LostFight = 6,
+    /// A won fight
     WonFight = 7,
+    /// An attack against a fortress
     FortressFight = 8,
+    /// A fortress defense against an attacker
     FortressDefense = 9,
+    /// A shadow world fight
     ShadowWorld = 12,
+    /// A fortress defense where the attacker was already countered
     FortressDefenseAlreadyCountered = 109,
+    /// A pet attack
     PetAttack = 14,
+    /// A pet defense against an attacker
     PetDefense = 15,
+    /// An underworld fight
     Underworld = 16,
+    /// A twister fight
     Twister = 25,
+    /// A lost guild fight
     GuildFightLost = 26,
+    /// A won guild fight
     GuildFightWon = 27,
 }
 
 #[derive(Debug, Clone, FromPrimitive)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// The type of an inbox message
 pub enum MessageType {
+    /// A regular message
     Normal,
+    /// An invitation to join a guild
     GuildInvite,
+    /// A notification that the player was kicked from a guild
     GuildKicked,
 }
 
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// An entry in the combat log
 pub struct CombatLogEntry {
+    /// The unique message ID of the combat log entry
     pub msg_id: i64,
+    /// The opponent's player or monster/guild name
     pub player_name: String,
+    /// Whether the fight was won
     pub won: bool,
+    /// The type of combat
     pub battle_type: CombatMessageType,
+    /// The local timestamp when the battle occurred
     pub time: DateTime<Local>,
 }
 
@@ -235,12 +266,19 @@ impl CombatLogEntry {
 
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// An entry in the player's message inbox
 pub struct InboxEntry {
+    /// The message type
     pub msg_typ: MessageType,
+    /// The sender's name
     pub from: String,
+    /// The unique message ID
     pub msg_id: i32,
+    /// The subject or title of the message
     pub title: String,
+    /// The date and time the message was received
     pub date: DateTime<Local>,
+    /// Whether the message has been marked as read
     pub read: bool,
 }
 
@@ -318,6 +356,7 @@ impl InboxEntry {
 
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// A news entry distributed by the server
 pub struct NewsEntry {
     /// The id used to read the full contents of this message
     pub news_id: i64,
@@ -331,22 +370,35 @@ pub struct NewsEntry {
 }
 #[derive(Debug, Clone, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// A friend-of-friend entry from the relations list.
 pub struct RelationEntry {
+    /// The id of the related player.
     pub id: PlayerId,
+    /// The name or subject of the claimable delivery
     pub name: String,
+    /// The guild of the related player.
     pub guild: String,
+    /// The level of the related player.
     pub level: u16,
+    /// The relationship to the player.
     pub relation: Relationship,
 }
 
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// A claimable mail delivery (e.g., promo codes, Twitch drops)
 pub struct ClaimableMail {
+    /// The message identifier
     pub msg_id: i64,
+    /// The type of claimable mail
     pub typ: ClaimableMailType,
+    /// The status of the claimable item
     pub status: ClaimableStatus,
+    /// The name or subject of the claimable delivery
     pub name: String,
+    /// The timestamp when the delivery was received
     pub received: Option<DateTime<Local>>,
+    /// The expiration time until which the item can be claimed
     pub claimable_until: Option<DateTime<Local>>,
 }
 
@@ -399,25 +451,37 @@ impl ClaimableMail {
 
 #[derive(Debug, Clone, PartialEq, Eq, Copy)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// The claim status of a claimable mail delivery
 pub enum ClaimableStatus {
+    /// The mail has not been viewed yet
     Unread,
+    /// The mail has been viewed but not yet claimed
     Read,
+    /// The rewards have already been claimed
     Claimed,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, FromPrimitive)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// The type of a claimable mail
 pub enum ClaimableMailType {
+    /// A coupon or promotional code reward
     Coupon = 10,
+    /// A flying courier / superman delivery
     SupermanDelivery = 11,
+    /// A Twitch drop delivery
     TwitchDrop = 12,
     #[default]
+    /// A generic delivery
     GenericDelivery,
 }
 
 #[derive(Debug, Clone, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// A preview of the contents of a claimable mail
 pub struct ClaimablePreview {
+    /// The items contained in the preview
     pub items: Vec<Item>,
+    /// The resources or rewards contained in the preview
     pub resources: Vec<Reward>,
 }

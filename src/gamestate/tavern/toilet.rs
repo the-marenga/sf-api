@@ -57,5 +57,6 @@ pub struct Toilet {
     /// The total amount of mana you have to collect to flush the toilet
     pub mana_total: u32,
     // The amount of sacrifices you have left today
+    /// The amount of sacrifices you have left today
     pub sacrifices_left: u32,
 }

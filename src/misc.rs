@@ -6,13 +6,19 @@ use std::{
 use enum_map::EnumMap;
 use log::warn;
 
+/// The salt used when hashing passwords for the server.
 pub const HASH_CONST: &str = "ahHoj2woo1eeChiech6ohphoB7Aithoh";
+/// The default key used for request encryption.
 pub const DEFAULT_CRYPTO_KEY: &str = "[_/$VV&*Qg&)r?~g";
+/// The default encryption id used by the server.
 pub const DEFAULT_CRYPTO_ID: &str = "0-00000000000000";
+/// The default session id before login.
 pub const DEFAULT_SESSION_ID: &str = "00000000000000000000000000000000";
+/// The initialization vector used for request encryption.
 pub const CRYPTO_IV: &str = "jXT#/vz]3]5X7Jl\\";
 
 #[must_use]
+/// Hashes a value with SHA-1, as required by the game servers.
 pub fn sha1_hash(val: &str) -> String {
     use sha1::{Digest, Sha1};
     let mut hasher = Sha1::new();

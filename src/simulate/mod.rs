@@ -48,6 +48,8 @@ pub struct Weapon {
 }
 
 #[derive(Debug, Clone, Default)]
+/// The result of a fight simulation containing the win ratio and number of won
+/// fights.
 pub struct FightSimulationResult {
     /// The amount percentage of fights, that were won (0.0-1.0)
     pub win_ratio: f64,
@@ -299,28 +301,47 @@ enum FightOutcome {
 }
 
 #[derive(Debug, Clone, Copy, Enum, EnumIter, Hash, PartialEq, Eq)]
+/// The elemental types available in the game, affecting rune damage and
+/// resistances.
 pub enum Element {
+    /// Fire element.
     Fire,
+    /// Cold element.
     Cold,
+    /// Lightning element.
     Lightning,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+/// Represents an enemy monster with combat attributes and stats.
 pub struct Monster {
+    /// The name of the monster.
     pub name: &'static str,
+    /// The monster's level.
     pub level: u16,
+    /// The character class of the monster.
     pub class: Class,
+    /// The attributes of the monster.
     pub attributes: EnumMap<AttributeType, u32>,
+    /// The health points of the monster.
     pub hp: u64,
+    /// The minimum base damage of the monster's attack.
     pub min_dmg: u32,
+    /// The maximum base damage of the monster's attack.
     pub max_dmg: u32,
+    /// The armor value of the monster.
     pub armor: u32,
+    /// Optional elemental rune bonus and resistances for the monster.
     pub runes: Option<MonsterRunes>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+/// Elemental rune damage and resistances possessed by a monster.
 pub struct MonsterRunes {
+    /// The element type of the monster's rune damage.
     pub damage_type: Element,
+    /// The percentage damage bonus from the elemental rune.
     pub damage: i32,
+    /// The elemental damage reduction resistances.
     pub resistances: EnumMap<Element, i32>,
 }

@@ -116,8 +116,12 @@ pub struct FortressResource {
 
 #[derive(Debug, Default, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// Secret storage in the Treasury, safe from enemy attacks (30% of main
+/// storage).
 pub struct FortressSecretStorage {
+    /// Resources currently stored.
     pub amount: u64,
+    /// Maximum capacity of the secret storage.
     pub limit: u64,
 }
 

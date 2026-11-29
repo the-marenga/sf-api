@@ -789,6 +789,7 @@ pub enum DoorTrap {
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// An active blessing or curse effect in the legendary dungeon
 pub struct DungeonEffect {
     /// The type this effect has
     pub typ: DungeonEffectType,

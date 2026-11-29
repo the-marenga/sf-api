@@ -490,31 +490,57 @@ pub struct Reward {
 
 #[derive(Debug, Clone, PartialEq, Eq, Copy, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// The type of reward contained in a reward chest or advent calendar door
 pub enum RewardType {
+    /// Points for the Hellevator event.
     HellevatorPoints,
+    /// Key cards for the Hellevator event.
     HellevatorCards,
+    /// Mushrooms currency.
     Mushrooms,
+    /// Silver coins.
     Silver,
+    /// Lucky coins for the wheel.
     LuckyCoins,
+    /// Wood fortress resource.
     Wood,
+    /// Stone fortress resource.
     Stone,
+    /// Arcane splinters blacksmith resource.
     Arcane,
+    /// Metal blacksmith resource.
     Metal,
+    /// Souls underworld resource.
     Souls,
+    /// Pet fruit of a specific habitat.
     Fruit(HabitatType),
+    /// A legendary gem.
     LegendaryGem,
+    /// Gold fidget spinner.
     GoldFidget,
+    /// Silver fidget spinner.
     SilverFidget,
+    /// Bronze fidget spinner.
     BronzeFidget,
+    /// A gem.
     Gem,
+    /// A fruit basket.
     FruitBasket,
+    /// Experience points.
     XP,
+    /// A pet egg.
     Egg,
+    /// Quicksand glasses / hourglasses.
     QuicksandGlass,
+    /// Hall of Fame honor.
     Honor,
+    /// Tavern beer.
     Beer,
+    /// A portrait frame.
     Frame,
+    /// A rented mount.
     Mount(Mount),
+    /// An unknown reward type.
     Unknown,
 }
 

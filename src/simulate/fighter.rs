@@ -19,6 +19,7 @@ use crate::{
 /// Further information is available on the `simulate_battle` function.
 #[derive(Debug, Clone)]
 pub struct Fighter {
+    /// A unique identifier for the fighter during simulation.
     pub ident: FighterIdent,
     /// The name, or alternative identification of this fighter. Only used for
     /// display purposes, does not affect combat.

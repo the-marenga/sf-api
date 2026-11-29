@@ -94,10 +94,25 @@ pub enum WorldBossTowerSegment {
 
 #[derive(Debug, Clone, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// Information about an upcoming or currently running special event.
+///
+/// Corresponds to the event banner/button above the Tavern in the official GUI.
+/// Contains overall scheduling times for events like
+/// [`Hellevator`](crate::gamestate::unlockables::Hellevator),
+/// [`Legendary
+/// Dungeon`],
 pub struct WorldBossEvent {
+    /// The number of catalysts available to spend on catapults, upgrades, and
+    /// ammunition
     pub catalysts: u32,
+    /// The number of medals earned
     pub medals: u32,
+    /// The player's rank on their server
     pub rank: u32,
+    /// The current tower segment / body part being attacked.
+    ///
+    /// Can be changed via
+    /// [`Command::WorldBossChangeTarget`](crate::command::Command::WorldBossChangeTarget).
     pub current_segment: Option<WorldBossTowerSegment>,
     /// The amount of battle loot chests we have available to collect
     pub battle_reward_chests: u32,
@@ -124,7 +139,17 @@ pub struct WorldBossEvent {
     /// Must have called `Command::DungeonEnter` to have this available
     pub upgrade_offers: Vec<UpgradeOffer>,
 
+    /// Information about the catapult, if active.
+    ///
+    /// A catapult can be rented via
+    /// [`Command::WorldBossBuyCatapult`](crate::command::Command::WorldBossBuyCatapult)
+    /// and destroyed via
+    /// [`Command::WorldBossRemoveCatapult`](crate::command::Command::WorldBossRemoveCatapult).
     pub catapult: Option<WorldBossCatapult>,
+    /// Information about currently loaded projectile ammunition, if any.
+    ///
+    /// Projectiles can be bought via
+    /// [`Command::WorldBossProjectileBuy`](crate::command::Command::WorldBossProjectileBuy).
     pub projectile: Option<WorldBossProjectile>,
 
     /// The amount of ranks available on the "international" tab (#servers)
@@ -142,11 +167,21 @@ pub struct WorldBossEvent {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, EnumIter, Hash, Enum)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// The types of daily chests available for collection in the World Boss event
 pub enum WorldBossChest {
+    /// Hourly battle loot chest based on damage dealt
     BattleLoot,
+    /// Chest awarded for attacking the boss's designated weak point at least
+    /// once
     WeakPointChest,
+    /// Chest awarded to the heroes who land the killing blow on a segment (5
+    /// per segment)
     KillStealChest,
+    /// Chest awarded to the heroes who dealt the most total damage to a segment
+    /// (3 per segment)
     DamageMasterChest,
+    /// Chest awarded to the heroes who dealt the highest damage in a single hit
+    /// to a segment (3 per segment)
     SingleHitChest,
 }
 
@@ -218,19 +253,26 @@ impl WorldBossEvent {
     Debug, Clone, Copy, PartialEq, Eq, EnumIter, Hash, Default, FromPrimitive,
 )]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// The type of this ammunition
 pub enum WorldBossProjectileType {
     // Always active
+    /// Deals extra flat damage on every hit
     Impacting = 1,
     /// Only active below 30% boss health
     Biting = 2,
     /// Only active above 70% boss health
     Mangling = 3,
     #[default]
+    /// An unknown or unhandled event type
     Unknown,
 }
 
 #[derive(Debug, Clone, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// Information about the player's active World Boss projectile ammunition.
+///
+/// Each attack consumes 1 projectile. Stacks up to 99 shots of the same type;
+/// purchasing a different projectile type replaces any existing ammunition.
 pub struct WorldBossProjectile {
     /// The type this ammunition is of
     pub typ: WorldBossProjectileType,
@@ -258,6 +300,7 @@ impl WorldBossProjectile {
 
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// Information about an ongoing World Boss battle
 pub struct WorldBossBattle {
     /// The level/stage/number of the boss in the ongoing boss battles.
     /// Basically just the number next to "WORLD BOSS" in the official UI
@@ -302,10 +345,13 @@ impl WorldBossBattle {
 
 #[derive(Debug, Clone, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// Information about one segment / body part of the World Boss
 pub struct WorldBossTowerSegmentInfo {
     /// The amount of heroes, that are currently fighting on this level of the
     pub signed_up_heroes: u32,
     //// The amount of damage all heroes did combined (I honestly don't know )
+    /// The total combined damage dealt to this segment by all heroes on the
+    /// server
     pub joint_damage: u64,
     /// The maximum amount of health this segment of the boss has
     pub max_health: u64,
@@ -360,6 +406,7 @@ impl WorldBossTowerSegmentInfo {
 
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// Summary of damage dealt by a top hero on a World Boss segment
 pub struct WorldBossTowerHeroDamageSummary {
     /// The name of the hero
     pub name: Box<str>,
@@ -369,6 +416,7 @@ pub struct WorldBossTowerHeroDamageSummary {
 
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// Summary of special attacks performed by a top hero on a World Boss segment
 pub struct WorldBossTowerHeroSpecialSummary {
     /// The name of the hero
     pub name: Box<str>,
@@ -381,6 +429,12 @@ pub struct WorldBossTowerHeroSpecialSummary {
 
 #[derive(Debug, Clone, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// Information about the player's World Boss catapult.
+///
+/// Can be rented via
+/// [`Command::WorldBossBuyCatapult`](crate::command::Command::WorldBossBuyCatapult)
+/// and destroyed via
+/// [`Command::WorldBossRemoveCatapult`](crate::command::Command::WorldBossRemoveCatapult).
 pub struct WorldBossCatapult {
     /// The time at which this catapult is going to break
     pub breaks: DateTime<Local>,
@@ -391,6 +445,7 @@ pub struct WorldBossCatapult {
 
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// An upgrade applied to the World Boss catapult
 pub struct WorldBossCatapultUpgrade {
     /// The type of upgrade
     pub typ: WorldBossCatapultUpgradeType,
@@ -408,6 +463,7 @@ pub struct WorldBossCatapultUpgrade {
     Debug, Clone, Copy, PartialEq, Eq, EnumIter, Hash, Default, FromPrimitive,
 )]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// The type of upgrade
 pub enum WorldBossCatapultUpgradeType {
     /// Damage bonus. (Must have restriction)
     Motor = 1,
@@ -424,8 +480,11 @@ pub enum WorldBossCatapultUpgradeType {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, EnumIter, Hash, Enum)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// Quantity tier when buying projectiles in the world boss shop
 pub enum ProjectileOfferQuantity {
+    /// Small quantity package
     Small = 1,
+    /// Large quantity package
     Large,
 }
 
@@ -471,17 +530,25 @@ impl WorldBossCatapult {
 
 #[derive(Debug, Clone, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// A quantified purchase option for projectiles
 pub struct ProjectileOfferQuantified {
+    /// The number of projectiles included
     pub amount: u32,
+    /// The price in the appropriate currency
     pub price: u32,
 }
 
 #[derive(Debug, Clone, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// An offer to buy projectiles in the World Boss shop.
+///
+/// Can be purchased via
+/// [`Command::WorldBossProjectileBuy`](crate::command::Command::WorldBossProjectileBuy).
 pub struct ProjectileOffer {
     /// The type of projectile you are buying
     pub typ: WorldBossProjectileType,
 
+    /// The available quantity purchase options
     pub buy_options:
         EnumMap<ProjectileOfferQuantity, ProjectileOfferQuantified>,
 
@@ -512,6 +579,10 @@ impl ProjectileOffer {
 
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// An offer to upgrade the catapult in the World Boss shop.
+///
+/// Can be purchased via
+/// [`Command::WorldBossBuyUpgrade`](crate::command::Command::WorldBossBuyUpgrade).
 pub struct UpgradeOffer {
     /// The type of upgrade, that we are offered to buy
     pub typ: WorldBossCatapultUpgradeType,

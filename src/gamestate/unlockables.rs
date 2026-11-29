@@ -28,6 +28,7 @@ pub struct HellevatorEvent {
 }
 
 #[derive(Debug)]
+/// The status of the Hellevator event.
 pub enum HellevatorStatus<'a> {
     /// The event is ongoing, but you have to send a `HellevatorEnter` command
     /// to start using it
@@ -85,38 +86,79 @@ impl HellevatorEvent {
 
 #[derive(Debug, Default, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// Information about the player's current Hellevator run and guild raid state.
 pub struct Hellevator {
+    /// The number of key cards currently available. One card generates every
+    /// 30 minutes up to a cap of 15.
     pub key_cards: u32,
+    /// The current floor the player is on.
     pub current_floor: u32,
+    /// The total points (Hell Tokens) earned in the current Hellevator run.
     pub points: u32,
+    /// Whether the final reward chest has been claimed via
+    /// [`Command::HellevatorClaimFinal`].
     pub has_final_reward: bool,
 
+    /// Guild points (Hell Tokens) earned today.
     pub guild_points_today: u32,
+    /// The current rank of the player's guild. See
+    /// [`Command::HellevatorViewGuildRanking`]
+    /// to refresh or view it.
     pub guild_rank: u32,
+    /// Information about each plain (group of 50 floors) in the guild raid.
+    /// Attack a plain with
+    /// [`Command::HellevatorJoinHellAttack`].
     pub guild_raid_floors: Vec<HellevatorRaidFloor>,
 
+    /// The time at which signups for the guild raid begin.
     pub guild_raid_signup_start: DateTime<Local>,
+    /// The time at which the guild raid battle begins.
     pub guild_raid_start: DateTime<Local>,
+    /// Rewards obtained from defeating monsters in the Hellevator.
     pub monster_rewards: Vec<HellevatorMonsterReward>,
 
+    /// The highest floor the player has reached.
     pub own_best_floor: u32,
+    /// The three treats currently available in the Hellevator shop. Purchase
+    /// with
+    /// [`Command::HellevatorBuy`] or
+    /// reroll
+    /// with [`Command::HellevatorRefreshShop`].
     pub shop_items: [HellevatorShopTreat; 3],
 
+    /// The treat currently active and granting a buff, if any.
     pub current_treat: Option<HellevatorShopTreat>,
 
+    /// The time when the next free key card will be generated (every 30
+    /// minutes up to the 15-card cap).
     pub next_card_generated: Option<DateTime<Local>>,
+    /// The time of the next daily reset for the Hellevator (resets current
+    /// floor downwards by 20 at midnight server time).
     pub next_reset: Option<DateTime<Local>>,
+    /// The date when the player started contributing to the guild in this
+    /// event.
     pub start_contrib_date: Option<DateTime<Local>>,
 
+    /// Daily rewards earned yesterday. Claim with
+    /// [`Command::HellevatorClaimDailyYesterday`].
     pub rewards_yesterday: Option<HellevatorDailyReward>,
+    /// Daily rewards available today. Claim with
+    /// [`Command::HellevatorClaimDaily`].
     pub rewards_today: Option<HellevatorDailyReward>,
+    /// Daily rewards projected for the next day.
     pub rewards_next: Option<HellevatorDailyReward>,
 
+    /// The active daily treat bonus buff (e.g. extra weapon damage added from
+    /// day 2 onwards), if any.
     pub daily_treat_bonus: Option<HellevatorTreatBonus>,
 
+    /// The monster currently encountered on this floor, if any. Fight with
+    /// [`Command::HellevatorFight`].
     pub current_monster: Option<HellevatorMonster>,
 
+    /// Hellevator points (Hell Tokens) earned today.
     pub earned_today: u32,
+    /// Hellevator points (Hell Tokens) earned yesterday.
     pub earned_yesterday: u32,
 
     pub(crate) brackets: Vec<u32>,
@@ -124,26 +166,38 @@ pub struct Hellevator {
 
 #[derive(Debug, Default, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// A daily treat bonus active during the Hellevator event.
 pub struct HellevatorTreatBonus {
+    /// The position at which the item is worn
     pub typ: HellevatorTreatBonusType,
+    /// The strength or amount of the bonus.
     pub amount: u32,
 }
 
 #[derive(Debug, Default, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// A monster encountered on a Hellevator floor.
 pub struct HellevatorMonster {
+    /// All the monsters, that the player has seen already. I have only checked
     pub id: i64,
+    /// The level of this pet, or 0 if not yet unlocked.
     pub level: u32,
+    /// The position at which the item is worn
     pub typ: HellevatorMonsterElement,
 }
 
 #[derive(Debug, Clone, Default, Copy, PartialEq, Eq, Hash, FromPrimitive)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// Elemental damage type of a Hellevator monster.
 pub enum HellevatorMonsterElement {
+    /// Fire element (Luck).
     Fire = 1,
+    /// Cold element.
     Cold = 2,
+    /// Lightning element.
     Lightning = 3,
     #[default]
+    /// Unknown or unclassified element.
     Unknown = 240,
 }
 
@@ -177,35 +231,54 @@ impl HellevatorTreatBonus {
 
 #[derive(Debug, Clone, Default, Copy, PartialEq, Eq, Hash, FromPrimitive)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// The type of Hellevator daily treat bonus.
 pub enum HellevatorTreatBonusType {
+    /// Bonus percentage damage against monsters.
     ExtraDamage = 14,
     #[default]
+    /// An unknown bonus type.
     Unknown = 240,
 }
 
 #[derive(Debug, Default, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// A reward granted for defeating a Hellevator monster.
 pub struct HellevatorMonsterReward {
+    /// The position at which the item is worn
     pub typ: HellevatorMonsterRewardTyp,
+    /// The amount of the reward.
     pub amount: u64,
 }
 
 #[derive(Debug, Clone, Default, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// The category of reward dropped by a Hellevator monster.
 pub enum HellevatorMonsterRewardTyp {
+    /// Hellevator event points (Hell Tokens).
     Points,
+    /// Beer / thirst tickets.
     Tickets,
+    /// Premium currency (mushrooms).
     Mushrooms,
+    /// Gold/silver currency.
     Silver,
+    /// Lucky coins for the wheel of fortune.
     LuckyCoin,
+    /// Fortress wood resource.
     Wood,
+    /// Fortress stone resource.
     Stone,
+    /// Blacksmith arcane splinters resource.
     Arcane,
+    /// Blacksmith metal resource.
     Metal,
+    /// Underworld souls resource.
     Souls,
+    /// Pet food fruit of a specific habitat.
     Fruit(HabitatType),
 
     #[default]
+    /// An unknown reward type.
     Unknown,
 }
 
@@ -235,64 +308,102 @@ impl HellevatorMonsterRewardTyp {
 
 #[derive(Debug, Default, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// State of a plain (50-floor section) in the Hellevator guild raid.
 pub struct HellevatorRaidFloor {
     pub(crate) today: i64,
     pub(crate) yesterday: i64,
 
+    /// The Hellevator points (Hell Tokens) rewarded for clearing this plain.
     pub point_reward: u32,
+    /// The silver rewarded for clearing this plain.
     pub silver_reward: u64,
 
+    /// Names of guild members assigned to this plain today.
     pub today_assigned: Vec<String>,
+    /// Names of guild members assigned to this plain yesterday.
     pub yesterday_assigned: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, Copy, PartialEq, Eq, Hash, FromPrimitive)]
 #[non_exhaustive]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// The kinds of treats available in the Hellevator shop.
 pub enum HellevatorTreatType {
+    /// Chocolate chilli pepper treat.
     ChocolateChilliPepper = 1,
+    /// Peppermint chocolate treat.
     PeppermintChocolate = 2,
+    /// Electroshock treat.
     Electroshock = 3,
+    /// Chill ice cream treat.
     ChillIceCream = 4,
+    /// Crackling chewing gum treat.
     CracklingChewingGum = 5,
+    /// Peppermint chewing gum treat.
     PeppermintChewingGum = 6,
+    /// Beer biscuit treat.
     BeerBiscuit = 7,
+    /// Ginger bread heart treat.
     GingerBreadHeart = 8,
+    /// Fortune cookie treat.
     FortuneCookie = 9,
+    /// Canned spinach treat.
     CannedSpinach = 10,
+    /// Stone biscuit treat.
     StoneBiscuit = 11,
+    /// Organic granola bar treat.
     OrganicGranolaBar = 12,
+    /// Chocolate gold coin treat.
     ChocolateGoldCoin = 13,
     #[default]
+    /// An unknown treat type.
     Unknown = 230,
 }
 
 #[derive(Debug, Default, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// A treat available for purchase in the Hellevator shop or currently active.
+///
+/// Can be purchased via
+/// [`Command::HellevatorBuy`].
 pub struct HellevatorShopTreat {
+    /// Whether this treat is a special / premium offer.
     pub is_special: bool,
+    /// The position at which the item is worn
     pub typ: HellevatorTreatType,
+    /// Price in key cards or mushrooms.
     pub price: u32,
+    /// Duration of the effect in floors (stacks up to 24 floors).
     pub duration: u32,
+    /// The strength or magnitude of the treat's effect.
     pub effect_strength: u32,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// Daily rewards available from the Hellevator based on guild performance.
 pub struct HellevatorDailyReward {
     // TODO: What is the purpose of these fields?
     pub(crate) start_level: u16,
     pub(crate) end_level: u16,
 
+    /// Number of gold chests rewarded.
     pub gold_chests: u16,
+    /// Amount of silver rewarded.
     pub silver: u64,
 
+    /// Number of fortress chests rewarded.
     pub fortress_chests: u16,
+    /// Amount of wood rewarded.
     pub wood: u64,
+    /// Amount of stone rewarded.
     pub stone: u64,
 
+    /// Number of blacksmith chests rewarded.
     pub blacksmith_chests: u16,
+    /// The amount of arcane splinters resource currently stored.
     pub arcane: u64,
+    /// The amount of metal resource currently stored.
     pub metal: u64,
 }
 
@@ -491,6 +602,7 @@ impl Hellevator {
 
 #[derive(Debug, Default, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// Information about the witch cauldron and unlocked enchantments.
 pub struct Witch {
     /// The item type the witch wants today
     pub required_item: Option<EquipmentSlot>,
@@ -594,9 +706,13 @@ impl Witch {
 
 #[derive(Debug, Clone, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// Information about the blacksmith resources and daily dismantling limit.
 pub struct Blacksmith {
+    /// The amount of metal resource currently stored.
     pub metal: u64,
+    /// The amount of arcane splinters resource currently stored.
     pub arcane: u64,
+    /// The number of item dismantles remaining today.
     pub dismantle_left: u8,
     /// This seems to keep track of when you last dismantled. No idea why
     pub last_dismantled: Option<DateTime<Local>>,
@@ -621,6 +737,7 @@ const PETS_PER_HABITAT: usize = 20;
 
 #[derive(Debug, Default, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// Information about the player's pet collection and habitats.
 pub struct Pets {
     /// The total amount of pets collected in all habitats
     pub total_collected: u16,
@@ -628,6 +745,7 @@ pub struct Pets {
     pub rank: u32,
     /// The honor this pet collection has gained
     pub honor: u32,
+    /// The maximum level any pet can currently reach.
     pub max_pet_level: u16,
     /// Information about the pvp opponent you can attack with your pets
     pub opponent: PetOpponent,
@@ -796,6 +914,7 @@ impl Pets {
 
 #[derive(Debug, Default, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// A single pet habitat (e.g. Shadow, Light, Earth, Fire, Water).
 pub struct Habitat {
     /// The state of the exploration of this habitat
     pub exploration: HabitatExploration,
@@ -828,14 +947,19 @@ pub enum HabitatExploration {
 
 #[derive(Debug, Default, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// An opponent player for pet `PvP` battles.
 pub struct PetOpponent {
+    /// All the monsters, that the player has seen already. I have only checked
     pub id: PlayerId,
+    /// The number of pets the opponent has in total.
     pub pet_count: u32,
+    /// The total sum of pet levels of the opponent.
     pub level_total: u32,
     /// The next time a battle against this opponent will cost no mushroom
     pub next_free_battle: Option<DateTime<Local>>,
     /// The time the opponent was chosen
     pub reroll_date: Option<DateTime<Local>>,
+    /// The element / habitat type defending in this battle, if known.
     pub habitat: Option<HabitatType>,
 }
 
@@ -942,12 +1066,15 @@ impl Pets {
 
 #[derive(Debug, Default, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// A single pet within a habitat.
 pub struct Pet {
     /// The unique id of this pet accross all habitats (1..=101)
     pub id: u32,
+    /// The level of this pet, or 0 if not yet unlocked.
     pub level: u16,
     /// The amount of fruits this pet got today
     pub fruits_today: u16,
+    /// The habitat / element this pet belongs to.
     pub element: HabitatType,
     /// This is None until you look at your pets again
     pub stats: Option<PetStats>,
@@ -957,26 +1084,42 @@ pub struct Pet {
 
 #[derive(Debug, Default, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// Detailed attributes and combat statistics for a specific pet.
 pub struct PetStats {
+    /// All the monsters, that the player has seen already. I have only checked
     pub id: usize,
+    /// The level of the pet.
     pub level: u16,
+    /// Total armor value.
     pub armor: u16,
+    /// The class the item has and thus the wearer must have
     pub class: Class,
+    /// Primary attributes of the pet.
     pub attributes: EnumMap<AttributeType, u32>,
+    /// Bonus attributes granted by the pet pack.
     pub bonus_attributes: EnumMap<AttributeType, u32>,
+    /// Minimum attack damage.
     pub min_damage: u16,
+    /// Maximum attack damage.
     pub max_damage: u16,
+    /// Elemental habitat of the pet.
     pub element: HabitatType,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Enum, EnumIter, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// Information about all the different habitats
 pub enum HabitatType {
     #[default]
+    /// Shadow element (Constitution).
     Shadow = 0,
+    /// Light element (Dexterity).
     Light = 1,
+    /// Earth element (Intelligence).
     Earth = 2,
+    /// Fire element (Luck).
     Fire = 3,
+    /// Water element (Strength).
     Water = 4,
 }
 
@@ -1066,6 +1209,7 @@ impl PetStats {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// A pending feature unlock received from the server.
 pub struct Unlockable {
     /// Something like `Dungeon-key`
     pub main_ident: i64,

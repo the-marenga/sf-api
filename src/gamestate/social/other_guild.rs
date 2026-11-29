@@ -35,20 +35,31 @@ impl NewsEntry {
 
 #[derive(Debug, Clone, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+/// Information about another guild
 pub struct OtherGuild {
+    /// The name of the guild
     pub name: String,
 
+    /// The guild this guild is currently attacking, if any
     pub attacks: Option<String>,
+    /// The guild defending against, if any
     pub defends_against: Option<String>,
 
+    /// The rank of the guild in the Hall of Fame
     pub rank: u16,
+    /// The cost to attack this guild
     pub attack_cost: u32,
+    /// The guild's public description
     pub description: String,
+    /// The guild's emblem
     pub emblem: Emblem,
+    /// The guild's honor
     pub honor: u32,
+    /// The number of finished guild raids
     pub finished_raids: u16,
     // should just be members.len(), right?
     pub(crate) member_count: u8,
+    /// The members belonging to the guild
     pub members: Vec<OtherGuildMember>,
 }
 
