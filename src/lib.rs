@@ -1,3 +1,4 @@
+//! Parsing, modelling and simulation support for Shakes & Fidget game servers.
 #![warn(
     clippy::indexing_slicing,
     clippy::unwrap_used,
@@ -18,15 +19,24 @@
 )]
 #![deny(unsafe_code)]
 
+/// Commands that can be sent to Shakes & Fidget game servers.
 pub mod command;
+/// Error and result types used across this crate.
 pub mod error;
+/// Types representing the parsed game state (character, inventory, dungeons,
+/// etc.).
 pub mod gamestate;
+/// Parsing and decoding utilities for raw server response strings.
 pub mod misc;
+/// Lazy, typed access to raw server response values.
 pub mod response;
+/// Network session handling for communicating with game servers.
 #[cfg(feature = "session")]
 pub mod session;
+/// Battle simulation for characters, dungeons, and pets.
 #[cfg(feature = "simulation")]
 pub mod simulate;
+/// Single sign-on support.
 #[cfg(feature = "sso")]
 pub mod sso;
 
