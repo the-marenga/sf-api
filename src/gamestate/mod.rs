@@ -223,6 +223,15 @@ impl GameState {
         Ok(res)
     }
 
+    /// Constructs a new `GameState` directly in a `Box` from the provided
+    /// response, avoiding a large move of the finished state.
+    ///
+    /// # Errors
+    /// Same as [`Self::new`].
+    pub fn new_boxed(response: Response) -> Result<Box<Self>, SFError> {
+        Ok(Box::new(Self::new(response)?))
+    }
+
     /// Updates the players information with the new data received from the
     /// server. Any error that is encounters terminates the update process
     ///
