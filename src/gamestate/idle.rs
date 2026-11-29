@@ -4,7 +4,7 @@ use enum_map::{Enum, EnumMap};
 use num_bigint::BigInt;
 use strum::EnumIter;
 
-use super::ServerTime;
+use super::{ServerTime, Vals};
 
 /// The idle clicker game where you invest money and get runes by sacrificing
 #[derive(Debug, Clone, Default)]
@@ -60,48 +60,65 @@ pub struct IdleBuilding {
 
 impl IdleGame {
     pub(crate) fn parse_idle_game(
-        data: &[BigInt],
+        data: &Vals<'_>,
         server_time: ServerTime,
     ) -> Option<IdleGame> {
         if data.len() < 118 {
+            data.ignore_all("idle game data is too short");
             return None;
         }
 
-        let mut res = IdleGame {
-            resets: data.get(2)?.try_into().ok()?,
-            merchant_new_goods: server_time.convert_to_local(
-                data.get(63)?.try_into().ok()?,
-                "trader time",
-            )?,
-            current_money: data.get(72)?.clone(),
-            total_sacrificed: data.get(73)?.clone(),
-            _current_money_2: data.get(74)?.clone(),
-            sacrifice_runes: data.get(75)?.clone(),
-            current_runes: data.get(76)?.clone(),
-            buildings: EnumMap::default(),
-        };
+        let parsed = (|| {
+            let resets = u32::try_from(data.i64(2).ok()?).ok()?;
+            let raw_merchant = data.i64(63).ok()?;
+            let merchant_new_goods =
+                server_time.convert_to_local(raw_merchant, "trader time")?;
 
-        // We could do this above.. but I do not want to..
-        for (pos, building) in
-            res.buildings.as_mut_array().iter_mut().enumerate()
-        {
-            building.level = data.get(pos + 3)?.try_into().ok()?;
-            building.earning.clone_from(data.get(pos + 13)?);
-            building.cycle_start = server_time.convert_to_local(
-                data.get(pos + 23)?.try_into().ok()?,
-                "idle cycle start time",
-            );
-            building.cycle_end = server_time.convert_to_local(
-                data.get(pos + 33)?.try_into().ok()?,
-                "idle cycle end time",
-            );
-            building.golden = data.get(pos + 53)? == &1.into();
-            building.upgrade_cost.clone_from(data.get(pos + 78)?);
-            building.upgrade_cost_10x.clone_from(data.get(pos + 88)?);
-            building.upgrade_cost_25x.clone_from(data.get(pos + 98)?);
-            building.upgrade_cost_100x.clone_from(data.get(pos + 108)?);
+            let mut res = IdleGame {
+                resets,
+                merchant_new_goods,
+                current_money: data.bigint(72).ok()?,
+                total_sacrificed: data.bigint(73).ok()?,
+                _current_money_2: data.bigint(74).ok()?,
+                sacrifice_runes: data.bigint(75).ok()?,
+                current_runes: data.bigint(76).ok()?,
+                buildings: EnumMap::default(),
+            };
+
+            // We could do this above.. but I do not want to..
+            for (pos, building) in
+                res.buildings.as_mut_array().iter_mut().enumerate()
+            {
+                building.level = u32::try_from(data.i64(pos + 3).ok()?).ok()?;
+                building.earning = data.bigint(pos + 13).ok()?;
+                building.cycle_start = server_time.convert_to_local(
+                    data.i64(pos + 23).ok()?,
+                    "idle cycle start time",
+                );
+                building.cycle_end = server_time.convert_to_local(
+                    data.i64(pos + 33).ok()?,
+                    "idle cycle end time",
+                );
+                building.golden =
+                    data.bigint(pos + 53).ok()? == BigInt::from(1);
+                building.upgrade_cost = data.bigint(pos + 78).ok()?;
+                building.upgrade_cost_10x = data.bigint(pos + 88).ok()?;
+                building.upgrade_cost_25x = data.bigint(pos + 98).ok()?;
+                building.upgrade_cost_100x = data.bigint(pos + 108).ok()?;
+            }
+
+            data.ignore(0..2, "unused idle values");
+            data.ignore(43..52, "unused idle values");
+            data.ignore(52, "unused idle value");
+            data.ignore(64..72, "unused idle values");
+            data.ignore(77, "unused idle value");
+            data.ignore(118..data.len(), "extra idle values");
+            Some(res)
+        })();
+        if parsed.is_none() {
+            data.ignore_all("malformed idle game data");
         }
-        Some(res)
+        parsed
     }
 }
 
@@ -120,4 +137,120 @@ pub enum IdleBuildingType {
     Snacks,
     StrayingMonsters,
     Toilet,
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
+
+    use super::*;
+
+    fn idle_vals(fields: &[(usize, &str)], len: usize) -> Vec<String> {
+        let mut values = vec!["0".to_owned(); len];
+        for &(pos, value) in fields {
+            values[pos] = value.to_owned();
+        }
+        values
+    }
+
+    #[test]
+    fn short_idle_data_returns_none_and_marks_everything_read() {
+        let raw = ["1"; 117].join("/");
+        let data = Vals::from(raw.as_str());
+        assert!(
+            IdleGame::parse_idle_game(&data, ServerTime::default()).is_none()
+        );
+        data.assert_all_read();
+    }
+
+    #[test]
+    fn full_idle_data_parses_all_fields_and_ignores_tails() {
+        let fields = [
+            (2, "3"),
+            (3, "4"),
+            (13, "100"),
+            (23, "1700000000"),
+            (24, "1700000200"),
+            (33, "1700000100"),
+            (53, "1"),
+            (63, "1700000300"),
+            (72, "1000"),
+            (73, "2000"),
+            (74, "3000"),
+            (75, "4000"),
+            (76, "5000"),
+            (78, "10"),
+            (88, "20"),
+            (98, "30"),
+            (108, "40"),
+            (118, "tail"),
+            (119, "tail"),
+        ];
+        let raw = idle_vals(&fields, 120).join("/");
+        let data = Vals::from(raw.as_str());
+        let server_time = ServerTime::default();
+        let game = IdleGame::parse_idle_game(&data, server_time).unwrap();
+        data.assert_all_read();
+
+        assert_eq!(game.resets, 3);
+        assert_eq!(game.current_money, 1000.into());
+        assert_eq!(game.total_sacrificed, 2000.into());
+        assert_eq!(game.sacrifice_runes, 4000.into());
+        assert_eq!(game.current_runes, 5000.into());
+        assert_eq!(
+            game.merchant_new_goods,
+            server_time.convert_to_local(1_700_000_300, "test").unwrap()
+        );
+
+        let seat = &game.buildings[IdleBuildingType::Seat];
+        assert_eq!(seat.level, 4);
+        assert_eq!(seat.earning, 100.into());
+        assert_eq!(
+            seat.cycle_start,
+            Some(server_time.convert_to_local(1_700_000_000, "test").unwrap())
+        );
+        assert_eq!(
+            seat.cycle_end,
+            Some(server_time.convert_to_local(1_700_000_100, "test").unwrap())
+        );
+        assert!(seat.golden);
+        assert_eq!(seat.upgrade_cost, 10.into());
+        assert_eq!(seat.upgrade_cost_10x, 20.into());
+        assert_eq!(seat.upgrade_cost_25x, 30.into());
+        assert_eq!(seat.upgrade_cost_100x, 40.into());
+
+        let popcorn = &game.buildings[IdleBuildingType::PopcornStand];
+        assert!(!popcorn.golden);
+        assert_eq!(
+            popcorn.cycle_start,
+            Some(server_time.convert_to_local(1_700_000_200, "test").unwrap())
+        );
+    }
+
+    #[test]
+    fn malformed_trader_time_rejects_idle_data() {
+        let fields = [(63, "malformed")];
+        let raw = idle_vals(&fields, 118).join("/");
+        let data = Vals::from(raw.as_str());
+        assert!(
+            IdleGame::parse_idle_game(&data, ServerTime::default()).is_none()
+        );
+        data.assert_all_read();
+    }
+
+    #[test]
+    fn invalid_cycle_timestamps_are_stored_as_none() {
+        let fields = [(23, "0"), (24, "1700000200"), (63, "1700000300")];
+        let raw = idle_vals(&fields, 118).join("/");
+        let data = Vals::from(raw.as_str());
+        let server_time = ServerTime::default();
+        let game = IdleGame::parse_idle_game(&data, server_time).unwrap();
+        data.assert_all_read();
+
+        assert_eq!(game.buildings[IdleBuildingType::Seat].cycle_start, None);
+        assert_eq!(
+            game.buildings[IdleBuildingType::PopcornStand].cycle_start,
+            Some(server_time.convert_to_local(1_700_000_200, "test").unwrap())
+        );
+    }
 }
