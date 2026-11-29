@@ -1,25 +1,28 @@
-use std::{
-    fmt::{Display, Write},
-    str::FromStr,
-};
+use std::{fmt::Display, str::FromStr};
 
 use enum_map::EnumMap;
 use log::warn;
 
+#[cfg(feature = "session")]
 /// The salt used when hashing passwords for the server.
-pub const HASH_CONST: &str = "ahHoj2woo1eeChiech6ohphoB7Aithoh";
+pub(crate) const HASH_CONST: &str = "ahHoj2woo1eeChiech6ohphoB7Aithoh";
+#[cfg(feature = "session")]
 /// The default key used for request encryption.
-pub const DEFAULT_CRYPTO_KEY: &str = "[_/$VV&*Qg&)r?~g";
+pub(crate) const DEFAULT_CRYPTO_KEY: &str = "[_/$VV&*Qg&)r?~g";
+#[cfg(feature = "session")]
 /// The default encryption id used by the server.
-pub const DEFAULT_CRYPTO_ID: &str = "0-00000000000000";
+pub(crate) const DEFAULT_CRYPTO_ID: &str = "0-00000000000000";
+#[cfg(feature = "session")]
 /// The default session id before login.
-pub const DEFAULT_SESSION_ID: &str = "00000000000000000000000000000000";
-/// The initialization vector used for request encryption.
-pub const CRYPTO_IV: &str = "jXT#/vz]3]5X7Jl\\";
+pub(crate) const DEFAULT_SESSION_ID: &str = "00000000000000000000000000000000";
 
+#[cfg(feature = "session")]
+use std::fmt::Write;
+
+#[cfg(feature = "session")]
 #[must_use]
 /// Hashes a value with SHA-1, as required by the game servers.
-pub fn sha1_hash(val: &str) -> String {
+pub(crate) fn sha1_hash(val: &str) -> String {
     use sha1::{Digest, Sha1};
     let mut hasher = Sha1::new();
     hasher.update(val.as_bytes());

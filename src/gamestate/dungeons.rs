@@ -21,9 +21,6 @@ pub struct Portal {
     /// command. You will have to wait until the next day (on the server) and
     /// send an `Update` to make sure this is set correctly
     pub can_fight: bool,
-    /// The level of the enemy in the portal. For some reason this is always
-    /// wrong by a few levels?
-    pub enemy_level: u32,
     /// The amount of health the enemy has left
     pub enemy_hp_percentage: u8,
     /// Percentage boost to the players hp

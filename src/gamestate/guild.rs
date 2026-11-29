@@ -341,10 +341,10 @@ impl Guild {
         self.fightable_guilds.clear();
         if !data.len().is_multiple_of(SIZE) {
             warn!("Invalid fightable targets len");
-            return Err(SFError::ParsingError(
-                "Fightable targets invalid length",
-                data.to_string(),
-            ));
+            return Err(SFError::ParsingError(format!(
+                "{}: {}",
+                "Fightable targets invalid length", data
+            )));
         }
 
         self.fightable_guilds.reserve(data.len() / SIZE);

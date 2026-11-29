@@ -72,8 +72,8 @@ mod tests {
         let err = WheelReward::parse(&invalid, true).unwrap_err();
         assert!(matches!(
             err,
-            SFError::ParsingError("pet wheel reward type", ref value)
-                if value == "999"
+            SFError::ParsingError(ref msg)
+                if msg == "pet wheel reward type: 999"
         ));
 
         for raw in ["", "1", "bad/2", "1/bad"] {
@@ -373,7 +373,7 @@ mod tests {
             let truncated = Vals::from(raw);
             assert!(matches!(
                 RewardChest::parse(&truncated),
-                Err(SFError::ParsingError("reward chest count", _))
+                Err(SFError::ParsingError(_))
             ));
         }
 

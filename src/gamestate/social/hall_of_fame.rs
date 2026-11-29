@@ -240,10 +240,10 @@ impl HallOfFamePlayer {
         let mapped_class = raw_class.wrapping_sub(1);
         let Some(class) = FromPrimitive::from_i64(mapped_class) else {
             warn!("Invalid hof class: {raw_class} - {data:?}");
-            return Err(SFError::ParsingError(
-                "hof player class",
-                mapped_class.to_string(),
-            ));
+            return Err(SFError::ParsingError(format!(
+                "{}: {}",
+                "hof player class", mapped_class
+            )));
         };
 
         let raw_flag = data.get_str(6).unwrap_or_default();

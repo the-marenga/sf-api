@@ -212,10 +212,11 @@ impl Shop {
         };
         for (chunk, item) in data.chunks(ITEM_PARSE_LEN).zip(&mut shop.items) {
             let Some(p_item) = Item::parse(&chunk)? else {
-                return Err(SFError::ParsingError(
+                return Err(SFError::ParsingError(format!(
+                    "{}: {}",
                     "shop item",
-                    format!("{chunk:?}"),
-                ));
+                    format_args!("{chunk:?}")
+                )));
             };
             *item = p_item;
         }
@@ -236,10 +237,11 @@ impl GameState {
         let mut res = Self::default();
         res.update(response)?;
         if res.character.level == 0 || res.character.name.is_empty() {
-            return Err(SFError::ParsingError(
+            return Err(SFError::ParsingError(format!(
+                "{}: {}",
                 "response did not contain full player state",
-                String::new(),
-            ));
+                String::new()
+            )));
         }
         Ok(res)
     }
@@ -270,7 +272,10 @@ impl GameState {
         if let Some(ts) = new_vals.get("timestamp").copied() {
             let ts = ts.into("server time stamp")?;
             let server_time = DateTime::from_timestamp(ts, 0).ok_or(
-                SFError::ParsingError("server time stamp", ts.to_string()),
+                SFError::ParsingError(format!(
+                    "{}: {}",
+                    "server time stamp", ts
+                )),
             )?;
             self.server_time_diff = (server_time.naive_utc()
                 - response.received_at())
@@ -867,20 +872,19 @@ impl GameState {
             "usersettings" => {
                 // Contains language and flag settings
                 let vals = &val.as_str().split('/').collect::<Vec<_>>();
-                let client_lang =
-                    vals.first().ok_or_else(|| SFError::TooShortResponse {
-                        name: "client lang",
-                        pos: 0,
-                        array: format!("{vals:?}"),
-                    })?;
+                let client_lang = vals.first().ok_or_else(|| {
+                    SFError::ParsingError(format!(
+                        "Too short response for client lang at [0]: {vals:?}"
+                    ))
+                })?;
                 self.language = Language::parse(client_lang);
 
-                let questing_setting =
-                    vals.get(4).ok_or_else(|| SFError::TooShortResponse {
-                        name: "questing setting",
-                        pos: 4,
-                        array: format!("{vals:?}"),
-                    })?;
+                let questing_setting = vals.get(4).ok_or_else(|| {
+                    SFError::ParsingError(format!(
+                        "Too short response for questing setting at [4]: \
+                         {vals:?}"
+                    ))
+                })?;
                 let v = match *questing_setting {
                     "a" => ExpeditionSetting::PreferExpeditions,
                     "0" | "b" => ExpeditionSetting::PreferQuests,
@@ -1063,10 +1067,10 @@ impl GameState {
                     .building_max_lvl = val.into("max upgrade lvl")?;
             }
             "singleportalenemylevel" => {
-                self.dungeons
-                    .portal
-                    .get_or_insert_with(Default::default)
-                    .enemy_level = val.into("portal lvl").unwrap_or(u32::MAX);
+                // This is the level of the floor you already fought, not the
+                // enemy you are about to face (which sits one floor higher).
+                // The server never sends the upcoming enemy's level.
+                val.list().ignore_all("portal floor already fought");
             }
             "ownpetsstats" => {
                 self.pets
@@ -1084,7 +1088,11 @@ impl GameState {
                     .get_or_insert_with(Default::default)
                     .opponent
                     .habitat = Some(HabitatType::from_typ_id(pet_id).ok_or(
-                    SFError::ParsingError("pet def typ", format!("{pet_id}")),
+                    SFError::ParsingError(format!(
+                        "{}: {}",
+                        "pet def typ",
+                        format_args!("{pet_id}")
+                    )),
                 )?);
             }
             "otherplayersavecharacter" => {

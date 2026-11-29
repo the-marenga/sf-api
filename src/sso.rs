@@ -188,10 +188,11 @@ impl SFAccount {
             val_to_string(&res["token"]["access_token"]),
             val_to_string(&res["account"]["uuid"]),
         ) else {
-            return Err(SFError::ParsingError(
+            return Err(SFError::ParsingError(format!(
+                "{}: {}",
                 "missing auth value in api response",
-                format!("{res:?}"),
-            ));
+                format_args!("{res:?}")
+            )));
         };
 
         self.session = AccountSession { uuid, bearer_token };
@@ -225,7 +226,11 @@ impl SFAccount {
         #[allow(clippy::indexing_slicing)]
         let characters: Vec<SSOCharacter> =
             serde_json::from_value(res["characters"].take()).map_err(|_| {
-                SFError::ParsingError("missing json value ", String::new())
+                SFError::ParsingError(format!(
+                    "{}: {}",
+                    "missing json value ",
+                    String::new()
+                ))
             })?;
 
         let account = Arc::new(Mutex::new(self));
@@ -311,8 +316,9 @@ async fn send_api_request(
         message: Option<Value>,
     }
 
-    let resp: APIResponse = serde_json::from_str(&text)
-        .map_err(|_| SFError::ParsingError("API response", text))?;
+    let resp: APIResponse = serde_json::from_str(&text).map_err(|_| {
+        SFError::ParsingError(format!("{}: {}", "API response", text))
+    })?;
 
     if !resp.success {
         return Err(SFError::ConnectionError);
@@ -377,7 +383,11 @@ impl ServerLookup {
         }
 
         let resp: ServerResp = serde_json::from_str(&res).map_err(|_| {
-            SFError::ParsingError("server response", res.clone())
+            SFError::ParsingError(format!(
+                "{}: {}",
+                "server response",
+                res.clone()
+            ))
         })?;
 
         let servers: HashMap<i32, Url> = resp
@@ -402,7 +412,10 @@ impl ServerLookup {
             })
             .collect();
         if servers.is_empty() {
-            return Err(SFError::ParsingError("empty server list", res));
+            return Err(SFError::ParsingError(format!(
+                "{}: {}",
+                "empty server list", res
+            )));
         }
 
         Ok(ServerLookup(servers))

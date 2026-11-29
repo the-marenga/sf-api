@@ -202,16 +202,20 @@ impl Session {
         let Some(tracking) = resp.values().get("tracking") else {
             error!("Got no tracking response from server after registering");
             return Err(SFError::ParsingError(
-                "register response",
-                resp.raw_response().to_string(),
+                format!("{}: {}", "register response", resp.raw_response())
+                    .to_string(),
             ));
         };
 
         if tracking.as_str() != "signup" {
             error!("Got something else than signup response during register");
             return Err(SFError::ParsingError(
-                "register tracking response",
-                tracking.as_str().to_string(),
+                format!(
+                    "{}: {}",
+                    "register tracking response",
+                    tracking.as_str()
+                )
+                .to_string(),
             ));
         }
 

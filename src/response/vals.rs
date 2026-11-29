@@ -308,17 +308,18 @@ impl<'a> Vals<'a> {
     pub(crate) fn get(&self, pos: usize) -> Result<&'a str, SFError> {
         let Some(value) = self.value(pos) else {
             let caller = std::panic::Location::caller();
-            return Err(SFError::ParsingError(
+            return Err(SFError::ParsingError(format!(
+                "{}: {}",
                 "response value",
-                format!(
+                format_args!(
                     "Index out of bounds{} (pos:{pos},len:{}) at {}:{}:{}",
                     key_desc(self.key),
                     self.len(),
                     caller.file(),
                     caller.line(),
                     caller.column()
-                ),
-            ));
+                )
+            )));
         };
         Ok(value)
     }
@@ -329,16 +330,17 @@ impl<'a> Vals<'a> {
         let caller = std::panic::Location::caller();
         let value = self.get(pos)?;
         value.trim().parse().map_err(|_| {
-            SFError::ParsingError(
+            SFError::ParsingError(format!(
+                "{}: {}",
                 "response value",
-                format!(
+                format_args!(
                     "Invalid {ty}{} (pos:{pos},val:{value}) at {}:{}:{}",
                     key_desc(self.key),
                     caller.file(),
                     caller.line(),
                     caller.column()
-                ),
-            )
+                )
+            ))
         })
     }
 
@@ -543,7 +545,10 @@ impl<'a> Vals<'a> {
                     caller.column()
                 );
                 warn!("{message}");
-                SFError::ParsingError("response value", message)
+                SFError::ParsingError(format!(
+                    "{}: {}",
+                    "response value", message
+                ))
             })
     }
 
@@ -639,7 +644,7 @@ mod tests {
         let vals = Vals::new("not-a-number", "resources", '/');
         let expected_line = line!() + 1;
         let err = parse_u32(&vals, 0).unwrap_err();
-        assert!(matches!(err, SFError::ParsingError(_, _)));
+        assert!(matches!(err, SFError::ParsingError(_)));
         assert!(err.to_string().contains("resources"));
         assert!(err.to_string().contains(&format!(":{expected_line}:")));
 

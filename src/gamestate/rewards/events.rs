@@ -60,13 +60,14 @@ impl RewardChest {
         let reward_count = data.usize(2)?;
         let available = data.len().saturating_sub(3) / 2;
         if reward_count > available {
-            return Err(SFError::ParsingError(
+            return Err(SFError::ParsingError(format!(
+                "{}: {}",
                 "reward chest count",
-                format!(
+                format_args!(
                     "{reward_count} rewards declared, only {available} \
                      available"
-                ),
-            ));
+                )
+            )));
         }
 
         let mut rewards = Vec::with_capacity(reward_count);
