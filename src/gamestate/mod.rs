@@ -1501,7 +1501,9 @@ impl GameState {
             "tavernspecialend" | "tavernspecialsub" | "tavernspecial" => {
                 val.list().ignore_all("removed old way to serve events");
             }
-            "subscriptionstatus" => {}
+            "receiptlist"
+            | "subscriptionstatus"
+            | "subscriptionexpiredlist" => {}
             // Legendary Dungeons
             "iadungeonchances" => {
                 // IDK
