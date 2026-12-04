@@ -39,6 +39,8 @@ pub struct Events {
 pub enum Sale {
     /// The black friday sale, that happens around the end of november.
     BlackFriday,
+    /// The pre-christmas sale, that happens around the beginning of december.
+    PreChristmas,
 }
 
 impl Sale {
@@ -47,6 +49,7 @@ impl Sale {
     pub(crate) fn from_name(name: &str) -> Option<Self> {
         match name {
             "blackfridaysale" => Some(Self::BlackFriday),
+            "prechristmassale" => Some(Self::PreChristmas),
 
             _ => None,
         }

@@ -237,6 +237,15 @@ mod tests {
     }
 
     #[test]
+    fn pre_christmas_sale_parses() {
+        let mut events = Events::default();
+        let data = Vals::from("0/0/0/0/1700000000/0/0/0/prechristmassale");
+        events.update(&data, ServerTime::default());
+        data.assert_all_read();
+        assert!(events.sales[Sale::PreChristmas]);
+    }
+
+    #[test]
     fn advent_calendar_handles_empty_zero_malformed_and_negative_values() {
         let mut specials = TimedSpecials::default();
         for raw in ["", "0/3/25/extra", "bad/3/25/extra"] {
