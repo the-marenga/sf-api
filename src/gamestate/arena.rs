@@ -125,8 +125,12 @@ impl Fight {
 
         self.rank_pre_fight = data.u32_or(7, 0);
         self.rank_post_fight = data.u32_or(8, 0);
+
+        // Parse item data if there is any
         let item_end = (9 + ITEM_PARSE_LEN).min(data.len());
-        self.item_won = Item::parse(&data.window(9..item_end))?;
+        if let Some(item) = Item::parse(&data.window(9..item_end))? {
+            self.item_won = Some(item);
+        }
 
         // Extended fortress fight data (fightresult.fortresspillagerv1)
         if data.len() >= 25 {
@@ -967,5 +971,28 @@ mod tests {
         assert_eq!(fight.rank_post_fight, 5);
         assert_eq!(fight.item_won.as_ref().unwrap().price, 83_940);
         data.assert_all_read();
+    }
+
+    #[test]
+    fn an_empty_fightresult_item_slot_keeps_a_parsed_item() {
+        let with_item = "1/0/-10/100/2/3/0/4/5/1/0/0/1010/0/149/265/5/4/0/108/\
+                         72/0/83940/10/0/0/45/0";
+        let without_item =
+            "1/0/-10/100/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0";
+
+        let with_item_data = Vals::from(with_item);
+        let without_item_data = Vals::from(without_item);
+
+        let mut fight = Fight::default();
+        fight.update_result(&with_item_data).unwrap();
+        assert_eq!(fight.item_won.as_ref().unwrap().price, 83_940);
+        with_item_data.assert_all_read();
+
+        // The `battlerewarditem` key may have already attached the reward
+        // item, and a later `fightresult` without an embedded item must
+        // not clear it
+        fight.update_result(&without_item_data).unwrap();
+        assert_eq!(fight.item_won.as_ref().unwrap().price, 83_940);
+        without_item_data.assert_all_read();
     }
 }

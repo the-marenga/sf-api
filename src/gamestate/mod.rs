@@ -1007,6 +1007,10 @@ impl GameState {
             "expeditionreward" => {
                 val.list().ignore_all("expedition rewards are not modelled");
             }
+            "expeditionrewarditems" => {
+                val.list()
+                    .ignore_all("expedition reward items are not modelled");
+            }
             "expeditionmonster" => {
                 let data = val.list();
                 let boss = ExpeditionBoss::parse(&data)?;
@@ -1183,6 +1187,13 @@ impl GameState {
                     .update_result(&val.list())?;
                 // Note: The sub_key from this, can improve fighter parsing
             }
+            "battlerewarditem" => {
+                if let Some(item) = Item::parse(&val.list())? {
+                    self.last_fight
+                        .get_or_insert_with(Default::default)
+                        .item_won = Some(item);
+                }
+            }
             x if x.starts_with("fightheader") => {
                 self.get_fight(x).update_fighters(&val.list());
             }
@@ -1244,6 +1255,9 @@ impl GameState {
                 // This is the task reward, which you should already know
                 // from collecting
                 val.list().ignore_all("task reward is already known");
+            }
+            "rewardsubevents" => {
+                val.list().ignore_all("events are already known");
             }
             "gtdailypoints" => {
                 self.hellevator
@@ -2214,5 +2228,73 @@ mod tests {
         assert_eq!(fresh.character.mushrooms, 7);
         assert_eq!(fresh.character.silver, 0);
         assert_eq!(fresh.underworld.as_ref().unwrap().souls_current, 0);
+    }
+
+    fn parse_update(body: &str) -> Response {
+        Response::parse(body.to_string(), NaiveDateTime::default()).unwrap()
+    }
+
+    #[test]
+    fn battle_reward_item_is_attached_to_the_last_fight() {
+        let mut state = GameState::default();
+        state
+            .update(parse_update(
+                "fightresult:1/0/-10/100/2/3/0/4/5/0/0/0/0/0/0/0/0/0/0/0/0/0/\
+                 0&battlerewarditem:5/0/0/2001/0/11/0/5/0/0/3/0/0/122/0/0/0/2/\
+                 0",
+            ))
+            .unwrap();
+
+        let fight = state.last_fight.as_ref().unwrap();
+        assert!(fight.has_player_won);
+        assert_eq!(fight.xp_change, 100);
+        let item = fight.item_won.as_ref().unwrap();
+        assert_eq!(item.typ, ItemType::Gloves);
+        assert_eq!(item.price, 122);
+    }
+
+    #[test]
+    fn an_empty_battle_reward_keeps_the_fightresult_item() {
+        let mut state = GameState::default();
+        state
+            .update(parse_update(
+                "fightresult:1/0/-10/100/2/3/0/4/5/1/0/0/1010/0/149/265/5/4/0/\
+                 108/72/0/83940/10/0/0/45/0&battlerewarditem:0/0/0/0/0/0/0/0/\
+                 0/0/0/0/0/0/0/0/0/0/0",
+            ))
+            .unwrap();
+
+        let fight = state.last_fight.as_ref().unwrap();
+        assert_eq!(fight.item_won.as_ref().unwrap().price, 83_940);
+    }
+
+    #[test]
+    fn a_battle_reward_without_a_fight_result_is_kept() {
+        let mut state = GameState::default();
+        state
+            .update(parse_update(
+                "battlerewarditem:5/0/0/2001/0/11/0/5/0/0/3/0/0/122/0/0/0/2/0",
+            ))
+            .unwrap();
+
+        let item = state
+            .last_fight
+            .as_ref()
+            .unwrap()
+            .item_won
+            .as_ref()
+            .unwrap();
+        assert_eq!(item.typ, ItemType::Gloves);
+    }
+
+    #[test]
+    fn expedition_reward_items_and_reward_subevents_are_accepted() {
+        let mut state = GameState::default();
+        state
+            .update(parse_update(
+                "expeditionrewarditems:3/0/0/2001/0/6/0/5/0/0/2/0/0/67/0/0/0/\
+                 1/0/&expeditionrewarditems:&rewardsubevents:74295",
+            ))
+            .unwrap();
     }
 }
