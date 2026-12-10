@@ -238,23 +238,31 @@ impl GameState {
     pub fn new(response: Response) -> Result<Self, SFError> {
         let mut res = Self::default();
         res.update(response)?;
-        if res.character.level == 0 || res.character.name.is_empty() {
-            return Err(SFError::ParsingError(format!(
-                "{}: {}",
-                "response did not contain full player state",
-                String::new()
-            )));
-        }
+        res.ensure_loaded()?;
         Ok(res)
     }
 
-    /// Constructs a new `GameState` directly in a `Box` from the provided
-    /// response, avoiding a large move of the finished state.
+    /// Constructs a new `GameState` in a `Box` from the provided response.
+    ///
+    /// The default state is boxed before being updated, so the finished state
+    /// is never moved out of the box.
     ///
     /// # Errors
     /// Same as [`Self::new`].
     pub fn new_boxed(response: Response) -> Result<Box<Self>, SFError> {
-        Ok(Box::new(Self::new(response)?))
+        let mut res = Box::new(Self::default());
+        res.update(response)?;
+        res.ensure_loaded()?;
+        Ok(res)
+    }
+
+    fn ensure_loaded(&self) -> Result<(), SFError> {
+        if self.character.level == 0 || self.character.name.is_empty() {
+            return Err(SFError::ParsingError(
+                "response did not contain full player state".to_string(),
+            ));
+        }
+        Ok(())
     }
 
     /// Updates the players information with the new data received from the
