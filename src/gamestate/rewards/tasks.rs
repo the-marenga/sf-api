@@ -180,14 +180,14 @@ impl EventTasks {
 #[derive(Debug, Clone, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Wheel {
-    /// The amount of lucky coins you have to spin the weel
+    /// The amount of lucky coins you have to spin the wheel
     pub lucky_coins: u32,
-    /// The amount of times you have spun the wheel today already (0 -> 20)
-    pub spins_today: u8,
-    /// The next time you can spin the wheel for free
-    pub next_free_spin: Option<DateTime<Local>>,
-    /// The result of spinning the wheel
-    pub result: Option<WheelReward>,
+    /// Everything known about each wheel Dr. Abawuwu offers, keyed by wheel
+    /// type. Aspects the server has not sent (yet) are `None` on the entry
+    pub wheels: Vec<(WheelType, WheelEntry)>,
+    /// The raw result of the last spin, until it is resolved via
+    /// [`Wheel::take_result`](crate::gamestate::rewards::Wheel::take_result)
+    pub(crate) result: Option<RawWheelResult>,
 }
 
 /// The theme the event tasks have

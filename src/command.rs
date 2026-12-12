@@ -19,6 +19,7 @@ use crate::{
             DoorType, DungeonEffectType, GemOfFateType,
             LegendaryDungeonEventTheme, RPSChoice,
         },
+        rewards::{WheelTurnType, WheelType},
         social::Relationship,
         underworld::*,
         unlockables::*,
@@ -542,11 +543,22 @@ pub enum Command {
         /// The suggested enemy fetched using `UpdateLureSuggestion`
         suggestion: LureSuggestion,
     },
-    /// Spins the wheel. All information about when you can spin, or what you
-    /// won are in `game_state.specials.wheel`
-    SpinWheelOfFortune {
-        /// The resource you want to spend to spin the wheel
-        payment: FortunePayment,
+    /// Enters the wheel screen. This refreshes the wheel state in
+    /// `game_state.specials.wheel` and, if `request_config` is set, also
+    /// fetches the static configuration of every wheel
+    WheelOfFortuneEnter {
+        /// Whether the server should include the wheel configuration in the
+        /// response
+        request_config: bool,
+    },
+    /// Spins one of the wheels. All information about when you can spin, or
+    /// what you won are in `game_state.specials.wheel`
+    WheelOfFortuneSpin {
+        /// The wheel you want to spin
+        wheel: WheelType,
+        /// The resource you want to spend to spin the wheel. Note, that not
+        /// every wheel accepts every payment
+        turn: WheelTurnType,
     },
     /// Collects the reward for event points
     CollectEventTaskReward {
@@ -1109,18 +1121,6 @@ pub enum BlacksmithAction {
     GemExtractWithMushrooms = 213,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-/// Payment options for spinning the Wheel of Fortune
-pub enum FortunePayment {
-    /// Pay with lucky coins
-    LuckyCoins = 0,
-    /// Pay with mushrooms
-    Mushrooms,
-    /// Use a free spin
-    FreeTurn,
-}
-
 /// The price you have to pay to roll the dice
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -1509,10 +1509,11 @@ impl Command {
             Command::UpdateLureSuggestion => {
                 format!("PlayerGetHallOfFame:-4//0/0")
             }
-            Command::SpinWheelOfFortune {
-                payment: fortune_payment,
-            } => {
-                format!("WheelOfFortune:{}", *fortune_payment as usize)
+            Command::WheelOfFortuneEnter { request_config } => {
+                format!("WheelOfFortuneEnter:{}", u8::from(*request_config))
+            }
+            Command::WheelOfFortuneSpin { wheel, turn } => {
+                format!("WheelOfFortuneSpin:{}/{}", *wheel as u8, *turn as u8)
             }
             Command::FortressGather { resource } => {
                 format!("FortressGather:{}", *resource as usize + 1)
