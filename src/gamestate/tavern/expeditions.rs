@@ -402,6 +402,19 @@ pub enum ExpeditionThing {
     LovestruckShakes = 172,
     LoveBirds = 173,
 
+    // Seasonal event expeditions
+    ReservedLounger = 181,
+    DrinkingBinge = 182,
+    BeachGoer = 183,
+
+    LeafBlower = 191,
+    LeafWhirl = 192,
+    LeafBeetle = 193,
+
+    SnowBalls = 201,
+    Decorations = 202,
+    SnowShakes = 203,
+
     // Dont know if they all exist tbh
     DummyBounty = 1000,
     ToiletPaperBounty = 1001,
@@ -419,6 +432,9 @@ pub enum ExpeditionThing {
     BarkeeperBounty = 1015,
     StanBounty = 1016,
     LoveBirdBounty = 1017,
+    TouristBounty = 1018,
+    AutumnBounty = 1019,
+    SnowmanBounty = 1020,
 }
 
 impl ExpeditionThing {
@@ -444,6 +460,9 @@ impl ExpeditionThing {
             RidingStan => StanBounty,
             Barkeeper => BarkeeperBounty,
             LoveBirds => LoveBirdBounty,
+            BeachGoer => TouristBounty,
+            LeafBeetle => AutumnBounty,
+            SnowShakes => SnowmanBounty,
             _ => return None,
         })
     }
@@ -470,6 +489,9 @@ impl ExpeditionThing {
             StanBounty => &[RidingStan],
             BarkeeperBounty => &[Barkeeper],
             LoveBirdBounty => &[LoveBirds],
+            TouristBounty => &[BeachGoer],
+            AutumnBounty => &[LeafBeetle],
+            SnowmanBounty => &[SnowShakes],
             _ => return None,
         })
     }
