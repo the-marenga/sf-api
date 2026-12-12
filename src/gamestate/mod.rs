@@ -859,12 +859,16 @@ impl GameState {
                 self.character.mount_dragon_refund = val.into("dragon gold")?;
             }
             "wheelresult" => {
-                // NOTE: These are the reqs to unlock the upgrade, not a
-                // check if it is actually upgraded
-                let upgraded = self.character.level >= 95
-                    && self.pets.is_some()
-                    && self.underworld.is_some();
-                self.specials.wheel.update_result(&val.list(), upgraded)?;
+                self.specials.wheel.update_result(&val.list())?;
+            }
+            "wheelsactive" => {
+                self.specials.wheel.update_active(&val.list(), server_time);
+            }
+            "wheelsresource" => {
+                self.specials.wheel.update_resources(&val.list());
+            }
+            "wheelsconfig" => {
+                self.specials.wheel.update_config(&val.list(), server_time);
             }
             "dailyreward" => {
                 val.list().ignore_all("daily reward is no longer used");
@@ -1476,9 +1480,6 @@ impl GameState {
                 self.fortress
                     .get_or_insert_default()
                     .update(&val.list(), server_time);
-            }
-            "wheel" => {
-                self.specials.wheel.update(&val.list(), server_time);
             }
             "dice" => self.tavern.dice_game.update(&val.list(), server_time),
             "charactergroup" => {

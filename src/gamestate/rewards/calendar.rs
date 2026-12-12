@@ -5,29 +5,7 @@ use log::warn;
 use strum::IntoEnumIterator;
 
 use super::*;
-use crate::{
-    error::SFError,
-    gamestate::{ServerTime, unlockables::HabitatType},
-    response::Vals,
-};
-
-impl Wheel {
-    pub(crate) fn update(&mut self, data: &Vals<'_>, server_time: ServerTime) {
-        data.ignore(0, "unknown wheel value");
-        self.spins_today = data.u8_or(1, 0);
-        self.next_free_spin = data.server_time_opt(2, server_time);
-        data.ignore(3..data.len(), "extra wheel values");
-    }
-
-    pub(crate) fn update_result(
-        &mut self,
-        data: &Vals<'_>,
-        upgraded: bool,
-    ) -> Result<(), SFError> {
-        self.result = Some(WheelReward::parse(data, upgraded)?);
-        Ok(())
-    }
-}
+use crate::gamestate::{ServerTime, unlockables::HabitatType};
 
 /// A possible reward on the calendar
 #[derive(Debug, Clone)]
