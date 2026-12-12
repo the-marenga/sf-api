@@ -563,6 +563,68 @@ mod tests {
         assert_eq!(hellevator.brackets, Vec::<u32>::new());
     }
 
+    #[test]
+    fn ranks_parse_guild_and_player_legacy_single_malformed_and_extra() {
+        let mut hellevator = Hellevator::default();
+
+        let zero_pair = Vals::from("0/0");
+        hellevator.update_ranks(&zero_pair);
+        zero_pair.assert_all_read();
+        assert_eq!(hellevator.guild_rank, 0);
+        assert_eq!(hellevator.player_rank, 0);
+
+        let pair = Vals::from("12/34");
+        hellevator.update_ranks(&pair);
+        pair.assert_all_read();
+        assert_eq!(hellevator.guild_rank, 12);
+        assert_eq!(hellevator.player_rank, 34);
+
+        let legacy_single = Vals::from("42");
+        hellevator.update_ranks(&legacy_single);
+        legacy_single.assert_all_read();
+        assert_eq!(hellevator.guild_rank, 42);
+        assert_eq!(hellevator.player_rank, 0);
+
+        let malformed_first = Vals::from("bad/9");
+        hellevator.update_ranks(&malformed_first);
+        malformed_first.assert_all_read();
+        assert_eq!(hellevator.guild_rank, 0);
+        assert_eq!(hellevator.player_rank, 9);
+
+        let extra_tail = Vals::from("5/6/99");
+        hellevator.update_ranks(&extra_tail);
+        extra_tail.assert_all_read();
+        assert_eq!(hellevator.guild_rank, 5);
+        assert_eq!(hellevator.player_rank, 6);
+
+        let empty = Vals::from("");
+        hellevator.update_ranks(&empty);
+        empty.assert_all_read();
+        assert_eq!(hellevator.guild_rank, 0);
+        assert_eq!(hellevator.player_rank, 0);
+    }
+
+    #[test]
+    fn player_brackets_parse_trailing_slash_fail_closed_and_map_ranks() {
+        let mut hellevator = Hellevator::default();
+        let valid = Vals::from(
+            "1/1/1/4/4/4/4/4/4/4/10/10/10/10/15/30/30/30/30/45/45/45/45/60/\
+             20000/",
+        );
+        hellevator.update_player_brackets(&valid);
+        valid.assert_all_read();
+        assert_eq!(hellevator.player_brackets.len(), 25);
+        assert_eq!(hellevator.player_rank_to_rewards_rank(1), Some(1));
+        assert_eq!(hellevator.player_rank_to_rewards_rank(4), Some(4));
+        assert_eq!(hellevator.player_rank_to_rewards_rank(999_999), None);
+
+        let invalid = Vals::from("10/bad/20");
+        hellevator.update_player_brackets(&invalid);
+        invalid.assert_all_read();
+        assert_eq!(hellevator.player_brackets, Vec::<u32>::new());
+        assert_eq!(hellevator.player_rank_to_rewards_rank(1), None);
+    }
+
     fn vals_with(fields: &[(usize, &str)], len: usize) -> Vec<String> {
         let mut values = vec!["0".to_owned(); len];
         for &(pos, value) in fields {
@@ -1025,22 +1087,56 @@ pub use crate::gamestate::event::hellevator::*;
 /// Pet types, now in `gamestate::pets`.
 pub use crate::gamestate::pets::*;
 
+/// Maps a 1-based rank into its 1-based reward bracket (or `None` if unranked
+/// / outside all brackets).
+fn bracket_for_rank(brackets: &[u32], rank: u32) -> Option<u32> {
+    let mut rank_limit = 0;
+    let mut bracket = 0;
+    for bracket_len in brackets {
+        bracket += 1;
+        rank_limit += *bracket_len;
+        if rank <= rank_limit {
+            return Some(bracket);
+        }
+    }
+    None
+}
+
+/// Parses a `/`-separated bracket size list, failing closed to an empty `Vec`
+/// if any entry is invalid.
+fn parse_brackets(data: &Vals<'_>) -> Vec<u32> {
+    let mut parsed = Vec::with_capacity(data.len());
+    let mut valid = true;
+    for raw in data.iter() {
+        match raw.parse::<u32>() {
+            Ok(value) => parsed.push(value),
+            Err(_) => valid = false,
+        }
+    }
+    if valid { parsed } else { Vec::new() }
+}
+
 impl Hellevator {
     /// Converts the rank of a guild in the Hellevator into the reward bracket,
     /// that they would be in (1 to 25). If the rank would gain no rewards, none
     /// is returned here
     #[must_use]
     pub fn rank_to_rewards_rank(&self, rank: u32) -> Option<u32> {
-        let mut rank_limit = 0;
-        let mut bracket = 0;
-        for bracket_len in &self.brackets {
-            bracket += 1;
-            rank_limit += *bracket_len;
-            if rank <= rank_limit {
-                return Some(bracket);
-            }
-        }
-        None
+        bracket_for_rank(&self.brackets, rank)
+    }
+
+    /// Converts the solo rank of a player in the Hellevator into the reward
+    /// bracket that they would be in (1 to 25). If the rank would gain no
+    /// rewards, none is returned here.
+    #[must_use]
+    pub fn player_rank_to_rewards_rank(&self, rank: u32) -> Option<u32> {
+        bracket_for_rank(&self.player_brackets, rank)
+    }
+
+    pub(crate) fn update_ranks(&mut self, data: &Vals<'_>) {
+        self.guild_rank = data.u32_or(0, 0);
+        self.player_rank = data.u32_or(1, 0);
+        data.ignore(2..data.len(), "extra hellevator rank values");
     }
 
     pub(crate) fn update(&mut self, data: &Vals<'_>, server_time: ServerTime) {
@@ -1174,15 +1270,11 @@ impl Hellevator {
     }
 
     pub(crate) fn update_brackets(&mut self, data: &Vals<'_>) {
-        let mut parsed = Vec::with_capacity(data.len());
-        let mut valid = true;
-        for raw in data.iter() {
-            match raw.parse::<u32>() {
-                Ok(value) => parsed.push(value),
-                Err(_) => valid = false,
-            }
-        }
-        self.brackets = if valid { parsed } else { Vec::new() };
+        self.brackets = parse_brackets(data);
+    }
+
+    pub(crate) fn update_player_brackets(&mut self, data: &Vals<'_>) {
+        self.player_brackets = parse_brackets(data);
     }
 }
 
