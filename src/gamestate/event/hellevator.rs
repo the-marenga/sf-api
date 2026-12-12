@@ -104,6 +104,8 @@ pub struct Hellevator {
     /// [`Command::HellevatorViewGuildRanking`](crate::command::Command::HellevatorViewGuildRanking)
     /// to refresh or view it.
     pub guild_rank: u32,
+    /// The current solo/player rank in the Hellevator event.
+    pub player_rank: u32,
     /// Information about each plain (group of 50 floors) in the guild raid.
     /// Attack a plain with
     /// [`Command::HellevatorJoinHellAttack`](crate::command::Command::HellevatorJoinHellAttack).
@@ -161,6 +163,7 @@ pub struct Hellevator {
     pub earned_yesterday: u32,
 
     pub(crate) brackets: Vec<u32>,
+    pub(crate) player_brackets: Vec<u32>,
 }
 
 #[derive(Debug, Default, Clone)]

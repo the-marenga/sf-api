@@ -1304,17 +1304,27 @@ impl GameState {
                 self.hellevator
                     .active
                     .get_or_insert_with(Default::default)
-                    .guild_rank = val.into("gt rank").unwrap_or(0);
+                    .update_ranks(&val.list());
             }
             "gtrankingmax" => {
                 self.hall_of_fames.hellevator_total =
                     val.into("gt rank max").ok();
+            }
+            "gtrankingsinglemax" => {
+                self.hall_of_fames.hellevator_player_total =
+                    val.into("gt rank single max").ok();
             }
             "gtbracketlist" => {
                 self.hellevator
                     .active
                     .get_or_insert_with(Default::default)
                     .update_brackets(&val.list());
+            }
+            "gtbracketsinglelist" => {
+                self.hellevator
+                    .active
+                    .get_or_insert_with(Default::default)
+                    .update_player_brackets(&val.list());
             }
             "gtraidfights" => {
                 self.hellevator
@@ -1365,7 +1375,7 @@ impl GameState {
                 self.hall_of_fames
                     .update_hellevator(&Vals::by(val.as_str(), ';'));
             }
-            "gtpreviewreward" => {
+            "gtpreviewreward" | "gtpreviewrewardsingle" => {
                 // TODO: these are the previews of the rewards per rank
                 // 1:17/0/1/16/0/1/8/1/64200/9/1/96300/4/1/3201877800/,2:18/
                 // 0/1/16/0/1/8/1/64200/9/1/96300/4/1/3201877800/,3:19/0/1/
@@ -2304,5 +2314,33 @@ mod tests {
                  1/0/&expeditionrewarditems:&rewardsubevents:74295",
             ))
             .unwrap();
+    }
+
+    #[test]
+    fn hellevator_solo_ranking_updates_parse_without_errors() {
+        let mut state = GameState::default();
+        let raw = "gtrank:0/0&gtrankingsinglemax:243&gtbracketsinglelist:1/1/\
+                   1/4/4/4/4/4/4/4/10/10/10/10/15/30/30/30/30/45/45/45/45/60/\
+                   20000/&gtpreviewrewardsingle:1:17/0/1/";
+        let response =
+            Response::parse(raw.to_owned(), NaiveDateTime::default()).unwrap();
+        state.update(response).unwrap();
+
+        let hellevator = state.hellevator.active.as_ref().unwrap();
+        assert_eq!(hellevator.guild_rank, 0);
+        assert_eq!(hellevator.player_rank, 0);
+        assert_eq!(state.hall_of_fames.hellevator_player_total, Some(243));
+        assert_eq!(hellevator.player_rank_to_rewards_rank(1), Some(1));
+        assert_eq!(hellevator.player_rank_to_rewards_rank(4), Some(4));
+
+        let nonzero = Response::parse(
+            "gtrank:12/34".to_owned(),
+            NaiveDateTime::default(),
+        )
+        .unwrap();
+        state.update(nonzero).unwrap();
+        let hellevator = state.hellevator.active.as_ref().unwrap();
+        assert_eq!(hellevator.guild_rank, 12);
+        assert_eq!(hellevator.player_rank, 34);
     }
 }

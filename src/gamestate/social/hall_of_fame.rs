@@ -124,6 +124,9 @@ pub struct HallOfFames {
     /// The amount of players in the Hellevator ranking on this server, if
     /// queried
     pub hellevator_total: Option<u32>,
+    /// The amount of players in the solo Hellevator ranking on this server, if
+    /// queried.
+    pub hellevator_player_total: Option<u32>,
     /// A list of Hellevator rankings fetched during the last command
     pub hellevator: Vec<HallOfFameHellevator>,
 
