@@ -454,8 +454,9 @@ impl TaskType {
             134 => TaskType::OpenAdventCalendar,
             135 => TaskType::EarnMoneyFromExpeditions,
             136 => TaskType::WinFightsAgainst(Class::PlagueDoctor),
+            137 => TaskType::WinFightsAgainst(Class::BloodWeaver),
 
-            ..=0 | 137.. => TaskType::Unknown,
+            ..=0 | 138.. => TaskType::Unknown,
         }
     }
 }
